@@ -2,11 +2,36 @@ import SwiftUI
 
 @main
 struct FolioApp: App {
+    // `@State` keeps one model alive for as long as the app runs.
+    @State private var reader = ReaderModel()
+
     var body: some Scene {
         // `Window` (not `WindowGroup`) means there is exactly one window.
         Window("Folio", id: "main") {
-            Text("Folio")
-                .frame(minWidth: 900, minHeight: 560)
+            ContentView(reader: reader)
+        }
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("Open…") { reader.showOpenPanel() }
+                    .keyboardShortcut("o")
+            }
+            CommandGroup(after: .textEditing) {
+                Button("Find") { reader.isSearching = true }
+                    .keyboardShortcut("f")
+                Button("Find Next") { reader.showNextMatch() }
+                    .keyboardShortcut("g")
+                Button("Find Previous") { reader.showPreviousMatch() }
+                    .keyboardShortcut("g", modifiers: [.command, .shift])
+            }
+            CommandGroup(before: .sidebar) {
+                Button("Zoom In") { reader.zoomIn() }
+                    .keyboardShortcut("+")
+                Button("Zoom Out") { reader.zoomOut() }
+                    .keyboardShortcut("-")
+                Button("Zoom to Fit") { reader.zoomToFit() }
+                    .keyboardShortcut("0")
+                Divider()
+            }
         }
     }
 }

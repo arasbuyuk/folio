@@ -1,0 +1,140 @@
+import PDFKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Everything about the PDF being read.
+///
+/// `@Observable` makes SwiftUI redraw any view that reads a property here
+/// when that property changes.
+@Observable
+final class ReaderModel {
+    private(set) var document: PDFDocument?
+    /// Position in the PDF, counted from 0. Shown to people as `pageIndex + 1`.
+    private(set) var pageIndex = 0
+    var errorMessage: String?
+
+    var searchText = ""
+    var isSearching = false
+    private(set) var matches: [PDFSelection] = []
+    private(set) var matchIndex = 0
+    /// The text that `matches` belongs to, so Return knows if it is up to date.
+    private var searchedText = ""
+
+    /// PDFKit's viewer keeps its own page, zoom and scroll position. The model
+    /// owns it so buttons and menus can talk to it directly.
+    let pdfView: PDFView
+
+    private static let lastPagesKey = "lastPages"
+
+    init() {
+        pdfView = PDFView()
+        pdfView.displayMode = .singlePageContinuous
+        pdfView.autoScales = true
+    }
+
+    var title: String {
+        document?.documentURL?.deletingPathExtension().lastPathComponent ?? "Folio"
+    }
+
+    // MARK: Opening
+
+    func showOpenPanel() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.pdf]
+        if panel.runModal() == .OK, let url = panel.url {
+            open(url)
+        }
+    }
+
+    func open(_ url: URL) {
+        guard let newDocument = PDFDocument(url: url) else {
+            errorMessage = "“\(url.lastPathComponent)” could not be opened as a PDF."
+            return
+        }
+        // Read this first: showing the document reports page 1 as the current
+        // page, which would overwrite the remembered one.
+        let lastPage = savedLastPages[url.path] ?? 0
+
+        searchText = ""
+        clearMatches()
+        document = newDocument
+        pdfView.document = newDocument
+        pdfView.autoScales = true
+        if let page = newDocument.page(at: min(lastPage, newDocument.pageCount - 1)) {
+            pdfView.go(to: page)
+        }
+        pageDidChange()
+        focusPDF()
+    }
+
+    // MARK: Current page
+
+    /// Called whenever PDFKit reports that another page is showing.
+    func pageDidChange() {
+        guard let document, let page = pdfView.currentPage, page.document === document else { return }
+        pageIndex = document.index(for: page)
+        if let path = document.documentURL?.path {
+            var pages = savedLastPages
+            pages[path] = pageIndex
+            UserDefaults.standard.set(pages, forKey: Self.lastPagesKey)
+        }
+    }
+
+    private var savedLastPages: [String: Int] {
+        UserDefaults.standard.dictionary(forKey: Self.lastPagesKey) as? [String: Int] ?? [:]
+    }
+
+    func focusPDF() {
+        pdfView.window?.makeFirstResponder(pdfView)
+    }
+
+    // MARK: Zoom
+
+    func zoomIn() { pdfView.zoomIn(nil) }
+    func zoomOut() { pdfView.zoomOut(nil) }
+    func zoomToFit() { pdfView.autoScales = true }
+
+    // MARK: Search
+
+    func search() {
+        guard searchText != searchedText else { return }
+        clearMatches()
+        searchedText = searchText
+        guard let document, !searchText.isEmpty else { return }
+
+        matches = document.findString(searchText, withOptions: [.caseInsensitive, .diacriticInsensitive])
+        for match in matches { match.color = .systemYellow.withAlphaComponent(0.5) }
+        pdfView.highlightedSelections = matches
+
+        // Start from the page being read rather than jumping to the beginning.
+        matchIndex = matches.firstIndex { match in
+            match.pages.first.map { document.index(for: $0) >= pageIndex } ?? false
+        } ?? 0
+        showMatch()
+    }
+
+    func showNextMatch() { moveMatch(by: 1) }
+    func showPreviousMatch() { moveMatch(by: -1) }
+
+    private func moveMatch(by step: Int) {
+        guard searchText == searchedText else { return search() }
+        guard !matches.isEmpty else { return }
+        matchIndex = (matchIndex + step + matches.count) % matches.count
+        showMatch()
+    }
+
+    private func showMatch() {
+        guard matches.indices.contains(matchIndex) else { return }
+        let match = matches[matchIndex]
+        pdfView.go(to: match)
+        pdfView.setCurrentSelection(match, animate: true)
+    }
+
+    private func clearMatches() {
+        matches = []
+        matchIndex = 0
+        searchedText = ""
+        pdfView.highlightedSelections = nil
+        pdfView.clearSelection()
+    }
+}
