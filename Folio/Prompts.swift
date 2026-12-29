@@ -2,14 +2,17 @@ import AppKit
 
 /// A ready-made request to paste into Claude after the slides.
 struct Prompt: Identifiable, Equatable {
-    let title: String
-    let text: String
-    var id: String { title }
+    /// Only for lists on screen. It is not in the file.
+    let id = UUID()
+    var title: String
+    var text: String
+
+    static func == (a: Prompt, b: Prompt) -> Bool { a.title == b.title && a.text == b.text }
 }
 
 /// The prompts in the Prompts menu. They come from a Markdown file, where every
-/// "## Heading" starts a new prompt. The file is made only when you choose
-/// "Edit Prompts"; until then Folio uses the ones below.
+/// "## Heading" starts a new prompt. The file is made only when you save in the
+/// window for editing them; until then Folio uses the ones below.
 @Observable
 final class PromptStore {
     private(set) var prompts: [Prompt] = []
@@ -26,16 +29,71 @@ final class PromptStore {
         if found != prompts { prompts = found }
     }
 
-    /// Opens the file in your Markdown or text editor.
-    func edit() {
-        let files = FileManager.default
-        if !files.fileExists(atPath: file.path) {
-            try? files.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? Data(Self.standardText.utf8).write(to: file, options: .withoutOverwriting)
+    // MARK: Editing
+
+    /// A copy of the prompts to work on, and the file it was made from.
+    struct Edit: Identifiable, Equatable {
+        let id = UUID()
+        var prompts: [Prompt]
+        /// Nil if there was no file yet.
+        fileprivate let fileText: String?
+
+        /// Why this can't be saved yet.
+        var problem: String? {
+            let titles = prompts.map { $0.title.trimmingCharacters(in: .whitespacesAndNewlines) }
+            if titles.contains("") { return "Every prompt needs a name." }
+            if Set(titles).count < titles.count { return "Two prompts have the same name." }
+            if let empty = prompts.first(where: { $0.text.allSatisfy(\.isWhitespace) }) { return "“\(empty.title)” has no text yet." }
+            return nil
         }
-        if !NSWorkspace.shared.open(file) {
-            NSWorkspace.shared.activateFileViewerSelecting([file])
+    }
+
+    struct SaveError: LocalizedError {
+        let errorDescription: String?
+    }
+
+    /// The window for editing is open while this is set.
+    var editing: Edit?
+    private(set) var startsWithNewPrompt = false
+    var errorMessage: String?
+
+    func startEditing(addingNew: Bool = false) {
+        do {
+            let text = try readFile()
+            startsWithNewPrompt = addingNew
+            editing = Edit(prompts: Self.parse(text ?? Self.standardText), fileText: text)
+        } catch {
+            // Saving would replace a file that Folio can't read.
+            errorMessage = "The file with your prompts could not be read. \(error.localizedDescription)"
         }
+    }
+
+    func save(_ edit: Edit) throws {
+        if let problem = edit.problem { throw SaveError(errorDescription: problem) }
+        guard try readFile() == edit.fileText else {
+            throw SaveError(errorDescription: "The file with your prompts was changed in another app. Copy what you typed, then cancel and open this window again.")
+        }
+        let text = Self.text(of: edit.prompts, after: edit.fileText ?? Self.standardText)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: file, options: .atomic)
+        reload()
+    }
+
+    /// Nil if there is no file.
+    private func readFile() throws -> String? {
+        FileManager.default.fileExists(atPath: file.path) ? try String(contentsOf: file, encoding: .utf8) : nil
+    }
+
+    /// The file for these prompts. The introduction of the old file stays.
+    private static func text(of prompts: [Prompt], after old: String) -> String {
+        let introduction = ("\n" + old).components(separatedBy: "\n## ")[0].trimmingCharacters(in: .whitespacesAndNewlines)
+        let sections = prompts.map { prompt in
+            let title = prompt.title.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+            let text = prompt.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            // "## " would start another prompt, so it gets a backslash in the file.
+            return "## \(title)\n\n" + text.replacing(/^(\\*## )/.anchorsMatchLineEndings()) { "\\" + $0.1 }
+        }
+        return ([introduction] + sections).filter { !$0.isEmpty }.joined(separator: "\n\n") + "\n"
     }
 
     /// Puts a prompt on the clipboard. `{note}` in it becomes your note.
@@ -50,7 +108,9 @@ final class PromptStore {
         ("\n" + text).components(separatedBy: "\n## ").dropFirst().compactMap { section in
             let lines = section.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
             let body = lines.count > 1 ? lines[1].trimmingCharacters(in: .whitespacesAndNewlines) : ""
-            return body.isEmpty ? nil : Prompt(title: lines[0].trimmingCharacters(in: .whitespaces), text: body)
+            return body.isEmpty ? nil : Prompt(
+                title: lines[0].trimmingCharacters(in: .whitespaces),
+                text: body.replacing(/^\\(\\*## )/.anchorsMatchLineEndings()) { $0.1 })
         }
     }
 

@@ -8,7 +8,7 @@ struct ContentView: View {
     let folder: FolderModel
     let note: NoteModel
     let index: LibraryIndex
-    let prompts: PromptStore
+    @Bindable var prompts: PromptStore
     let practice: PracticeModel
     /// Nil unless this is the Folio in the Applications folder.
     var updater: Updater?
@@ -152,6 +152,12 @@ struct ContentView: View {
         }
         .sheet(isPresented: isChoosingExam) {
             if let examFolder = practice.examFolder { ExamDateView(practice: practice, folder: examFolder) }
+        }
+        .sheet(item: $prompts.editing) { PromptsEditor(store: prompts, edit: $0) }
+        .alert("Prompts", isPresented: hasPromptsError) {
+            Button("OK") {}
+        } message: {
+            Text(prompts.errorMessage ?? "")
         }
         .alert("Practice", isPresented: hasPracticeError) {
             Button("OK") {}
@@ -304,6 +310,10 @@ struct ContentView: View {
 
     private var hasPracticeError: Binding<Bool> {
         Binding { practice.errorMessage != nil } set: { if !$0 { practice.errorMessage = nil } }
+    }
+
+    private var hasPromptsError: Binding<Bool> {
+        Binding { prompts.errorMessage != nil } set: { if !$0 { prompts.errorMessage = nil } }
     }
 
     private var hasTrayError: Binding<Bool> {

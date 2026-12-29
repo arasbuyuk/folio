@@ -59,6 +59,52 @@ struct ClaudeTests {
         #expect(pasteboard.string(forType: .string) == "Check: My note")
     }
 
+    @Test func savesEditedPrompts() throws {
+        let folder = try TestFolder()
+        let file = folder.url.appending(path: "Folio/Prompts.md")
+        let store = PromptStore(file: file)
+        // Opening the window makes no file.
+        store.startEditing()
+        var edit = try #require(store.editing)
+        let standard = edit.prompts
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+
+        // Lines that look like headings stay part of the prompt.
+        let text = "Compare:\n\n## Slide 1\n\\## Slide 2\n### Slide 3\n\n{note}"
+        edit.prompts.append(Prompt(title: "", text: text))
+        #expect(edit.problem != nil && isRefused(store, edit))
+        edit.prompts[4].title = standard[0].title
+        #expect(edit.problem != nil)
+        edit.prompts[4].title = " Compare "
+        try store.save(edit)
+        #expect(store.prompts == standard + [Prompt(title: "Compare", text: text)])
+        #expect(PromptStore(file: file).prompts == store.prompts)
+
+        // Saving without a change leaves every character of the file alone.
+        let saved = try String(contentsOf: file, encoding: .utf8)
+        #expect(saved.hasPrefix("# Folio prompts\n\nEvery"))
+        store.startEditing()
+        edit = try #require(store.editing)
+        try store.save(edit)
+        #expect(try String(contentsOf: file, encoding: .utf8) == saved)
+
+        // Another app's change is never replaced.
+        try Data("## Other\n\nText\n".utf8).write(to: file)
+        #expect(isRefused(store, edit))
+        #expect(try String(contentsOf: file, encoding: .utf8) == "## Other\n\nText\n")
+
+        // Nor is a file that Folio can't read.
+        try Data([0xFF, 0xFE, 0xFF]).write(to: file)
+        store.editing = nil
+        store.startEditing()
+        #expect(store.editing == nil && store.errorMessage != nil)
+    }
+
+    private func isRefused(_ store: PromptStore, _ edit: PromptStore.Edit) -> Bool {
+        do { try store.save(edit) } catch { return true }
+        return false
+    }
+
     /// Appending goes through the real editor, so that Cmd+Z works on it.
     @Test func addsTextAtTheEndOfTheNote() async throws {
         let folder = try TestFolder()

@@ -61,7 +61,8 @@ struct TrayView: View {
                     Button(prompt.title) { prompts.copy(prompt, note: note.text) }
                 }
                 Divider()
-                Button("Edit Prompts…") { prompts.edit() }
+                Button("Add Prompt…") { prompts.startEditing(addingNew: true) }
+                Button("Edit Prompts…") { prompts.startEditing() }
             }
             .help("Paste the slides into Claude first, then the prompt")
             HStack {

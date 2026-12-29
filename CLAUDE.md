@@ -11,7 +11,7 @@ Briefly explain important decisions to the owner.
 - Only `Highlighter.save` may write to a PDF, and only for highlights the
   person made. Everything else treats PDFs as read-only.
 - Folio must work fully without notes. Never create a `.md` file unless the
-  person starts a note. (`Prompts.md` is made only by "Edit Prompts".)
+  person starts a note. (`Prompts.md` is made only by saving in the prompts window.)
 - Anything that saves a file needs a test. Run the tests before committing.
 
 ## Build and run
@@ -60,7 +60,8 @@ Tray and Claude
 - `Slide.swift`, `TrayModel.swift`, `TrayView.swift`: the tray
 - `SlideExporter.swift`: PNGs or one PDF, clipboard, cleanup
 - `SnipView.swift`: dragging a box around part of a slide
-- `Prompts.swift`: the prompts, and the file to edit them
+- `Prompts.swift`, `PromptsEditor.swift`: the prompts, their file, and the window
+  for editing them
 - `ClaudeAnswer.swift`: turns "Lecture 03, slide 14" in an answer into a link
 - `Explanation.swift`, `ExplanationView.swift`: Claude's text about one slide
 
@@ -135,6 +136,10 @@ because everything in there is copied into the app.
   form**, "Lecture 03, slide 14". Change them together. The explaining prompt
   leaves the name out (the owner's choice), so "Slide 14" alone is linked to the
   open PDF.
+- **Prompts are edited in Folio but stay one Markdown file**, `Prompts.md` in
+  `~/Library/Application Support/Folio`. It is the person's own file: saving
+  refuses if another app changed it meanwhile. A line starting with "## " inside
+  a prompt gets a backslash there, because "## " starts the next prompt.
 - **Cards are `Q:` and `A:` lines in notes.** Code between ``` lines stays exactly
   as written. The schedule is kept in
   `~/Library/Application Support/Folio/practice.json` and finds a card by its
