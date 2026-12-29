@@ -8,6 +8,7 @@ struct ContentView: View {
     let folder: FolderModel
     let note: NoteModel
     let index: LibraryIndex
+    let prompts: PromptStore
     @AppStorage("sidebarTab") private var sidebarTab = SidebarView.Tab.slides
     @State private var columns = NavigationSplitViewVisibility.all
     @State private var isTrayShown = true
@@ -36,7 +37,7 @@ struct ContentView: View {
             }
         }
         .inspector(isPresented: $isTrayShown) {
-            TrayView(tray: tray) { reader.open($0.url, slideNumber: $0.number) }
+            TrayView(tray: tray, prompts: prompts, note: note) { reader.open($0.url, slideNumber: $0.number) }
                 .inspectorColumnWidth(min: 170, ideal: 210, max: 320)
         }
         .navigationTitle(reader.title)
@@ -65,6 +66,7 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             folder.refresh()
             tray.refresh()
+            prompts.reload()
             note.reloadIfChanged()
             index.update(root: folder.root)
         }
@@ -100,6 +102,18 @@ struct ContentView: View {
             Button("Cancel", role: .cancel) {}
         } message: { prompt in
             Text(prompt == .goTo ? "Type a slide number." : "Type slide numbers, such as 12-18, 20.")
+        }
+        .onChange(of: note.isPastingAnswer) { _, isPasting in
+            if isPasting && note.exists { pasteAnswer() }
+        }
+        .alert("Start a note for this PDF?", isPresented: isAskingToStartNote) {
+            Button("Start a Note and Paste") {
+                note.start()
+                if note.exists { pasteAnswer() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This creates “\(note.url?.lastPathComponent ?? "")” next to the PDF and adds Claude’s answer to it.")
         }
         .onChange(of: reader.slidePrompt) { _, prompt in
             if prompt != nil { slideNumbers = "" }
@@ -212,6 +226,24 @@ struct ContentView: View {
         if reader.hasNoMatches { return page + ", no matches" }
         guard !reader.matches.isEmpty else { return page }
         return page + ", match \(reader.matchIndex + 1) of \(reader.matches.count)"
+    }
+
+    /// Asks before pasting if there is no note yet, because Folio makes one
+    /// only when told to.
+    private var isAskingToStartNote: Binding<Bool> {
+        Binding { note.isPastingAnswer && !note.exists } set: { if !$0 { note.isPastingAnswer = false } }
+    }
+
+    private func pasteAnswer() {
+        note.isPastingAnswer = false
+        guard let folder = note.folder, let current = reader.document?.documentURL else { return }
+        guard let answer = NSPasteboard.general.string(forType: .string), !answer.isEmpty else {
+            reader.errorMessage = "Copy Claude’s answer first. There is no text on the clipboard."
+            return
+        }
+        let others = index.files.values.filter { !$0.isNote }.map { URL(filePath: $0.path) }
+        let pdfs = [current] + tray.slides.map(\.url) + others.sorted { $0.path < $1.path }
+        addToNote(ClaudeAnswer.markdown(answer, pdfs: pdfs, noteFolder: folder))
     }
 
     private var isPrompting: Binding<Bool> {

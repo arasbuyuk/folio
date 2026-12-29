@@ -2,6 +2,9 @@ import SwiftUI
 
 struct TrayView: View {
     @Bindable var tray: TrayModel
+    let prompts: PromptStore
+    /// The open lecture's note, for prompts that include it.
+    let note: NoteModel
     let onShow: (Slide) -> Void
 
     var body: some View {
@@ -62,6 +65,14 @@ struct TrayView: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            Menu("Copy a Prompt") {
+                ForEach(prompts.prompts) { prompt in
+                    Button(prompt.title) { prompts.copy(prompt, note: note.text) }
+                }
+                Divider()
+                Button("Edit Prompts…") { prompts.edit() }
+            }
+            .help("Paste the slides into Claude first, then the prompt")
             HStack {
                 Button("Clear") { tray.clear() }
                 Spacer()

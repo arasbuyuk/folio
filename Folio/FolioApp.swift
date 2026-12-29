@@ -8,6 +8,7 @@ struct FolioApp: App {
     @State private var folder = FolderModel()
     @State private var note = NoteModel()
     @State private var index = LibraryIndex()
+    @State private var prompts = PromptStore()
     @AppStorage("showsNotes") private var isNoteShown = false
 
     init() {
@@ -24,7 +25,7 @@ struct FolioApp: App {
     var body: some Scene {
         // `Window` (not `WindowGroup`) means there is exactly one window.
         Window("Folio", id: "main") {
-            ContentView(reader: reader, tray: tray, folder: folder, note: note, index: index)
+            ContentView(reader: reader, tray: tray, folder: folder, note: note, index: index, prompts: prompts)
                 .onAppear { reader.openLast() }
         }
         .commands {
@@ -46,6 +47,9 @@ struct FolioApp: App {
                 Button("Copy All Slides as Images") { tray.copyAll() }
                     .keyboardShortcut("c", modifiers: [.command, .shift])
                     .disabled(tray.slides.isEmpty)
+                Button("Paste Claude’s Answer into Note") { note.isPastingAnswer = true }
+                    .keyboardShortcut("v", modifiers: [.command, .shift])
+                    .disabled(reader.document == nil)
                 Button("Add Slides to Tray…") { reader.slidePrompt = .addToTray }
                     .keyboardShortcut("s", modifiers: [.command, .shift])
                     .disabled(reader.document == nil)

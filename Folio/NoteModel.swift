@@ -23,6 +23,8 @@ final class NoteModel {
 
     /// Text the editor should insert at the cursor, such as a slide link.
     var pendingInsertion: Insertion?
+    /// True for a moment after choosing "Paste Claude's Answer into Note".
+    var isPastingAnswer = false
     /// Text the editor should select and scroll to, after a search.
     var pendingSearch: String?
 
