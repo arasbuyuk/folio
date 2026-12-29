@@ -75,12 +75,12 @@ final class ReaderPDFView: PDFView {
         jumpTarget = page
     }
 
-    /// Runs just before a link inside the PDF is followed.
-    var onFollowLink: () -> Void = {}
+    /// Runs when a link inside the PDF is clicked, and must call the function it
+    /// gets, which follows the link.
+    var onFollowLink: (() -> Void) -> Void = { $0() }
 
     override func perform(_ action: PDFAction) {
-        onFollowLink()
-        super.perform(action)
+        onFollowLink { super.perform(action) }
     }
 
     private let highlightHistory = UndoManager()

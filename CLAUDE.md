@@ -109,6 +109,9 @@ because everything in there is copied into the app.
 - **While an explanation is shown, the slide is zoomed to stay fully visible**,
   also when the column or window is resized. The earlier zoom returns when the
   right column closes, unless the person zoomed in between.
+- **After a click on a slide link, a button leads back** to the slide with the
+  link (`ReaderModel.linkStart`). It stays while turning pages. Back (Cmd+[)
+  covers every kind of jump; this button only links.
 - **E saves each part of an answer to its own slide**, split at headings such as
   "### Slide 21: Utility" (which the explaining prompt asks for). An answer
   without them goes to the slide on screen. "For the exam" at the end becomes

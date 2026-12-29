@@ -45,6 +45,9 @@ struct ContentView: View {
                                 .padding(12)
                         }
                     }
+                    .overlay(alignment: .bottom) {
+                        if let start = reader.linkStart, !practice.isPracticing { returnButton(to: start) }
+                    }
                     .frame(minHeight: 200)
                     .layoutPriority(1)
                 if practice.isPracticing {
@@ -302,7 +305,7 @@ struct ContentView: View {
     private func openLink(_ address: String) {
         if let folder = note.folder, let target = SlideLink.target(of: address, noteFolder: folder) {
             if let pdf = reader.memory.locate(target.pdf.path) {
-                reader.open(pdf, slideNumber: target.slideNumber)
+                reader.openLink(pdf, slideNumber: target.slideNumber)
             } else {
                 reader.errorMessage = "“\(target.pdf.lastPathComponent)” could not be found."
             }
@@ -369,6 +372,25 @@ struct ContentView: View {
     private var isCurrentSlideInTray: Bool {
         guard let id = reader.currentSlide?.id else { return false }
         return tray.contains(id)
+    }
+
+    /// Appears after a click on a slide link.
+    private func returnButton(to start: ReaderModel.Place) -> some View {
+        let isSamePDF = start.url.path == reader.document?.documentURL?.path
+        let name = isSamePDF ? "" : start.url.deletingPathExtension().lastPathComponent + ", "
+        return HStack(spacing: 10) {
+            Button("Back to \(name)slide \(start.pageIndex + 1)", systemImage: "arrow.uturn.backward") { reader.returnToLink() }
+            Button("Hide", systemImage: "xmark") { reader.forgetLink() }
+                .labelStyle(.iconOnly)
+                .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
+        .lineLimit(1)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.regularMaterial, in: .capsule)
+        .shadow(radius: 3)
+        .padding(12)
     }
 
     private var emptyState: some View {

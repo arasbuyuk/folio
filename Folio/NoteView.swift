@@ -52,9 +52,9 @@ struct NoteView: View {
         .alert("The PDF was moved or renamed", isPresented: isLinkMoved, presenting: movedLink) { link in
             Button("Update Links") {
                 note.updateLinks(to: link.old, with: link.new)
-                reader.open(link.new, slideNumber: link.slideNumber)
+                reader.openLink(link.new, slideNumber: link.slideNumber)
             }
-            Button("Only Open It") { reader.open(link.new, slideNumber: link.slideNumber) }
+            Button("Only Open It") { reader.openLink(link.new, slideNumber: link.slideNumber) }
             Button("Cancel", role: .cancel) {}
         } message: { link in
             Text("“\(link.old.lastPathComponent)” is now “\(link.new.lastPathComponent)” in “\(link.new.deletingLastPathComponent().lastPathComponent)”. Folio can update every link to it in this note.")
@@ -89,7 +89,7 @@ struct NoteView: View {
         guard let noteFolder = note.folder else { return }
         if let target = SlideLink.target(of: address, noteFolder: noteFolder) {
             if FileManager.default.fileExists(atPath: target.pdf.path) {
-                reader.open(target.pdf, slideNumber: target.slideNumber)
+                reader.openLink(target.pdf, slideNumber: target.slideNumber)
             } else if let new = reader.memory.locate(target.pdf.path) ?? folder.find(target.pdf.lastPathComponent) {
                 movedLink = MovedLink(old: target.pdf, new: new, slideNumber: target.slideNumber)
             } else {

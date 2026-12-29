@@ -154,4 +154,41 @@ extension ReaderTests {
         reader.stopKeepingSlideVisible()
         #expect(abs(reader.pdfView.scaleFactor - chosen) < 0.01)
     }
+
+    @Test func offersTheWayBackAfterALink() async throws {
+        let lecture = folder.makePDF("Lecture 03.pdf", slides: 9)
+        let other = folder.makePDF("Lecture 04.pdf")
+        reader.open(lecture, slideNumber: 8)
+        await settle()
+        reader.openLink(lecture, slideNumber: 8)
+        #expect(reader.linkStart == nil)
+
+        // Looking at slides around the target doesn't lose the way back.
+        reader.openLink(lecture, slideNumber: 2)
+        await settle()
+        reader.showNextSlide()
+        await settle()
+        #expect(reader.pageIndex == 2 && reader.linkStart?.pageIndex == 7)
+        reader.returnToLink()
+        await settle()
+        #expect(reader.pageIndex == 7 && reader.linkStart == nil)
+
+        // Links into another PDF, and links inside the PDF itself.
+        reader.openLink(other, slideNumber: 4)
+        #expect(reader.linkStart?.url.path == lecture.path)
+        reader.returnToLink()
+        await settle()
+        #expect(reader.document?.documentURL?.path == lecture.path && reader.pageIndex == 7 && reader.linkStart == nil)
+        let page = try #require(reader.document?.page(at: 1))
+        reader.pdfView.perform(PDFActionGoTo(destination: PDFDestination(page: page, at: CGPoint(x: 0, y: 540))))
+        await settle()
+        #expect(reader.pageIndex == 1 && reader.linkStart?.pageIndex == 7)
+
+        // Getting back in another way counts too, and so does another PDF.
+        reader.goToSlide(8)
+        #expect(reader.linkStart == nil)
+        reader.openLink(lecture, slideNumber: 2)
+        reader.open(other)
+        #expect(reader.linkStart == nil)
+    }
 }

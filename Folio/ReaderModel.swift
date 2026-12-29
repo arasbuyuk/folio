@@ -58,7 +58,7 @@ final class ReaderModel {
         // PDFView claims dropped files but ignores them. Without this, a PDF
         // dropped on the page would never reach ContentView's drop handler.
         pdfView.unregisterDraggedTypes()
-        view.onFollowLink = { [weak self] in self?.rememberPlace() }
+        view.onFollowLink = { [weak self] follow in self?.followLink(follow) }
     }
 
     /// Opens the PDF that was open last time, if it still exists.
@@ -108,6 +108,7 @@ final class ReaderModel {
         searchText = ""
         clearMatches()
         jumpTarget = nil
+        linkStart = nil
         document = newDocument
         fileDate = newFileDate
         hasUnsavedHighlights = false
@@ -123,6 +124,9 @@ final class ReaderModel {
     /// can't change its address, so it is opened again at the same slide.
     func didRename(_ rename: Rename) {
         memory.didRename(rename)
+        // Opening the PDF again below forgets this.
+        let start = linkStart.map { Place(url: rename.url($0.url), pageIndex: $0.pageIndex) }
+        defer { linkStart = start }
         for index in backPlaces.indices { backPlaces[index].url = rename.url(backPlaces[index].url) }
         for index in forwardPlaces.indices { forwardPlaces[index].url = rename.url(forwardPlaces[index].url) }
         if let url = document?.documentURL, rename.path(url.path) != url.path {
@@ -143,6 +147,7 @@ final class ReaderModel {
         guard let page = pdfView.currentPage, page.document === document else { return }
         let index = document.index(for: page)
         if index != pageIndex { pageIndex = index }
+        if let linkStart, linkStart == currentPlace { self.linkStart = nil }
         if let url = document.documentURL { memory.setPageIndex(index, for: url) }
     }
 
@@ -204,7 +209,7 @@ final class ReaderModel {
 
     // MARK: Back and forward
 
-    private struct Place: Equatable {
+    struct Place: Equatable {
         var url: URL
         let pageIndex: Int
     }
@@ -235,6 +240,33 @@ final class ReaderModel {
         otherPlaces.append(start)
         show(place.url, slideNumber: place.pageIndex + 1)
     }
+
+    /// The slide on which a link was clicked, until the person is back there or
+    /// opens another PDF. A button on the slide offers to return to it.
+    private(set) var linkStart: Place?
+
+    /// Opens the slide a link points to.
+    func openLink(_ url: URL, slideNumber: Int?) {
+        followLink { open(url, slideNumber: slideNumber) }
+    }
+
+    private func followLink(_ follow: () -> Void) {
+        rememberPlace()
+        let start = currentPlace
+        follow()
+        updatePageIndex()
+        // A link can also lead to the same slide or to a website.
+        if start != currentPlace { linkStart = start }
+    }
+
+    func returnToLink() {
+        guard let start = linkStart else { return }
+        linkStart = nil
+        // Going back, if possible, lets Forward return to the link's target.
+        if backPlaces.last == start { goBack() } else { open(start.url, slideNumber: start.pageIndex + 1) }
+    }
+
+    func forgetLink() { linkStart = nil }
 
     /// Jumps to a slide by its number, counted from 1.
     func goToSlide(_ number: Int) {
