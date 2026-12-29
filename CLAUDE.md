@@ -1,7 +1,7 @@
 # Folio
 
 A native macOS app for reading lecture slides (PDFs) and collecting slides to
-paste into Claude. Swift, SwiftUI and PDFKit.
+paste into Claude, with notes and practice cards. Swift, SwiftUI and PDFKit.
 Briefly explain important decisions to the owner.
 
 ## Rules
@@ -11,7 +11,8 @@ Briefly explain important decisions to the owner.
 - Only `Highlighter.save` may write to a PDF, and only for highlights the
   person made. Everything else treats PDFs as read-only.
 - Folio must work fully without notes. Never create a `.md` file unless the
-  person starts a note.
+  person starts a note. (`Prompts.md` is made only by "Edit Prompts".)
+- Anything that saves a file needs a test. Run the tests before committing.
 
 ## Build and run
 
@@ -20,38 +21,71 @@ Open `Folio.xcodeproj` in Xcode and press Cmd+R, or:
     xcodebuild -project Folio.xcodeproj -scheme Folio -derivedDataPath build build
     open build/Build/Products/Debug/Folio.app
 
+Run the tests with Cmd+U, or:
+
+    xcodebuild -project Folio.xcodeproj -scheme Folio -derivedDataPath build test
+
+`./scripts/install.sh` builds Folio and puts it in the Applications folder.
+
 Every file in `Folio/` is part of the app automatically (the project uses a
 synchronized folder), so adding a Swift file needs no project change.
 
 ## Structure
 
+Window
 - `FolioApp.swift`: launch, the single window, menu commands
-- `ContentView.swift`: window layout, toolbar, search field, drag and drop
-- `ReaderModel.swift`: the open PDF, current page, search, last-page memory
+- `ContentView.swift`: window layout, toolbar, keys, dialogs, drag and drop
+- `KeyListener.swift`: single keys (S, H, X, 1-3, arrows, Space, Escape)
+- `SidebarView.swift`: left column, switches between the views below
+
+Reading
+- `ReaderModel.swift`: the open PDF, current slide, Back, search, highlighting
 - `PDFReaderView.swift`, `ThumbnailsView.swift`: wrappers around PDFKit views
-- `SidebarView.swift`: left column, switches between thumbnails and folder
+- `FileMemory.swift`: last slide and recent PDFs; follows renamed files
+- `Highlighter.swift`, `HighlightColor.swift`, `HighlightsView.swift`
 - `FolderModel.swift`, `FolderView.swift`: the lectures folder
-- `NoteModel.swift`, `NoteView.swift`, `MarkdownEditor.swift`: the note
-- `SlideLink.swift`: writing and reading links to slides
-- `Highlighter.swift`: adding, removing and saving highlights
+
+Searching all lectures
+- `LibraryIndex.swift`: the text of every PDF and note, kept up to date
+- `TextReader.swift`: reads that text in the background, also from pictures
+- `TextSearch.swift`, `SearchView.swift`: matching, and the results
+
+Tray and Claude
 - `Slide.swift`, `TrayModel.swift`, `TrayView.swift`: the tray
-- `KeyListener.swift`: the S, H and left/right arrow keys
-- `SlideExporter.swift`: PNG rendering, clipboard, cleanup
+- `SlideExporter.swift`: PNGs or one PDF, clipboard, cleanup
+- `SnipView.swift`: dragging a box around part of a slide
+- `Prompts.swift`: the prompts, and the file to edit them
+- `ClaudeAnswer.swift`: turns "Lecture 03, slide 14" in an answer into a link
+
+Notes and practice
+- `NoteModel.swift`, `NoteView.swift`, `MarkdownEditor.swift`: the note
+- `SlideLink.swift`: writing, reading and repairing links to slides
+- `Card.swift`, `Schedule.swift`: reading cards from notes; when they return
+- `PracticeModel.swift`, `PracticeView.swift`: a practice session, exam dates
+
+`Info.plist` (offers Folio in Finder's "Open With") stays outside `Folio/`,
+because everything in there is copied into the app.
 
 ## Decisions
 
 - **`ReaderModel` owns the `PDFView`.** PDFKit's viewer is an AppKit view that
   keeps its own state (page, zoom, selection). The model talks to it directly
   instead of copying that state into SwiftUI.
-- **S, H and the arrow keys use a local key event monitor, not menu shortcuts**,
+- **Single keys use a local key event monitor, not menu shortcuts**,
   so they can be ignored while a text field has focus.
-- **The tray holds a PDF and page number per slide**, and spans several PDFs.
-  Duplicates are detected by file path and page. It is not saved on quit.
+- **The tray saves paths and page numbers, never images**, so thumbnails follow
+  highlights and moved PDFs. It spans several PDFs. Duplicates are detected by
+  file path, page and snipped area.
 - **Slide numbers are page positions in the PDF**, not printed numbers.
 - **Copy all** writes PNGs to a new folder under the temporary directory and
   puts the file URLs on the clipboard. They must outlive the copy, or pasting
   fails; launch removes only folders older than a day.
-- **Last page** is stored in UserDefaults by file path.
+- **Files are remembered by path plus a macOS bookmark** (`FileMemory`, in
+  UserDefaults). The bookmark finds a PDF again after a rename. It follows one
+  file on disk, so it is renewed after saving highlights replaces the file.
+- **The current slide is the one last jumped to**, for as long as all of it is
+  visible; otherwise PDFKit decides. PDFKit alone picks the slide in the middle,
+  which is the wrong one in a tall window.
 - **No App Sandbox**, because the folder sidebar and notes need normal file
   access.
 - **The folder is listed one level at a time** and read again when Folio comes
@@ -61,11 +95,23 @@ synchronized folder), so adding a Swift file needs no project change.
   one-second pause. If another app changed the file meanwhile, Folio asks, or
   keeps both versions when there is no time to ask.
 - **Slide links are ordinary Markdown**: `[slide 14](Lecture%2003.pdf#page=14)`,
-  relative to the note, so other apps understand them. Renaming a PDF breaks
-  links to it.
+  relative to the note, so other apps understand them. After a rename Folio
+  offers to update them, and to rename the note; it never does so by itself.
 - **Highlights go into the original PDF with no backup** (the owner's choice).
   Saving writes a new file, checks it and then swaps it in. It refuses if
   another app changed the PDF since it was opened, or if the PDF is protected.
 - **Cmd+Z follows focus.** `ReaderPDFView` has its own undo history for
   highlights, and the note has its own for typing. Opening a PDF clears the
   highlight history. Undo saves to the PDF like any other highlight change.
+- **The search index is a copy in Caches** and can be deleted at any time. Text
+  recognition runs on the Mac with Apple's Vision; nothing is sent anywhere.
+- **Search ignores capitals and accents, and treats Turkish "ı" as "i".**
+- **Labels in the exported PDF, the prompts and `ClaudeAnswer` all use the same
+  form**, "Lecture 03, slide 14". Change them together.
+- **Cards are `Q:` and `A:` lines in notes.** The schedule is kept in
+  `~/Library/Application Support/Folio/practice.json` and finds a card by its
+  question, so rewording a question makes a new card.
+- **A wrong card returns in the same session and the next day**, whatever the
+  second try. With an exam date, gaps are at most half the days left.
+- **The test target compiles the app's files itself** (all except
+  `FolioApp.swift`), so tests never start Folio or touch its settings.
