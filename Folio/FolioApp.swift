@@ -6,6 +6,8 @@ struct FolioApp: App {
     @State private var reader = ReaderModel()
     @State private var tray = TrayModel()
     @State private var folder = FolderModel()
+    @State private var note = NoteModel()
+    @AppStorage("showsNotes") private var isNoteShown = false
 
     init() {
         SlideExporter.removeOldExports()
@@ -14,7 +16,7 @@ struct FolioApp: App {
     var body: some Scene {
         // `Window` (not `WindowGroup`) means there is exactly one window.
         Window("Folio", id: "main") {
-            ContentView(reader: reader, tray: tray, folder: folder)
+            ContentView(reader: reader, tray: tray, folder: folder, note: note)
         }
         .commands {
             CommandGroup(replacing: .newItem) {
@@ -43,6 +45,9 @@ struct FolioApp: App {
                     .keyboardShortcut("-")
                 Button("Zoom to Fit") { reader.zoomToFit() }
                     .keyboardShortcut("0")
+                Divider()
+                Toggle("Notes", isOn: $isNoteShown)
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
                 Divider()
             }
         }

@@ -6,7 +6,9 @@ struct ContentView: View {
     @Bindable var reader: ReaderModel
     let tray: TrayModel
     let folder: FolderModel
+    let note: NoteModel
     @State private var isTrayShown = true
+    @AppStorage("showsNotes") private var isNoteShown = false
     @State private var keys = KeyListener()
 
     var body: some View {
@@ -14,10 +16,18 @@ struct ContentView: View {
             SidebarView(reader: reader, folder: folder)
                 .navigationSplitViewColumnWidth(min: 170, ideal: 210, max: 400)
         } detail: {
-            PDFReaderView(pdfView: reader.pdfView)
-                .overlay {
-                    if reader.document == nil { emptyState }
+            VSplitView {
+                PDFReaderView(pdfView: reader.pdfView)
+                    .overlay {
+                        if reader.document == nil { emptyState }
+                    }
+                    .frame(minHeight: 200)
+                    .layoutPriority(1)
+                if isNoteShown {
+                    NoteView(note: note)
+                        .frame(minHeight: 120, idealHeight: 220)
                 }
+            }
         }
         .inspector(isPresented: $isTrayShown) {
             TrayView(tray: tray)
@@ -39,10 +49,15 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .PDFViewPageChanged, object: reader.pdfView)) { _ in
             reader.pageDidChange()
         }
-        // Files may have changed in Finder while another app was in front.
+        // Files may have changed while another app was in front.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             folder.refresh()
+            note.reloadIfChanged()
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+            note.finish()
+        }
+        .onChange(of: reader.document?.documentURL) { _, url in note.show(for: url) }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first(where: { $0.pathExtension.lowercased() == "pdf" }) else { return false }
             reader.open(url)
@@ -109,6 +124,8 @@ struct ContentView: View {
             .disabled(reader.document == nil || isCurrentSlideInTray)
             .help("Add the current slide to the tray (S)")
 
+            Button("Show or Hide Notes", systemImage: "square.and.pencil") { isNoteShown.toggle() }
+                .help("Show or hide the note for this PDF")
             Button("Show or Hide Tray", systemImage: "sidebar.trailing") { isTrayShown.toggle() }
         }
     }
