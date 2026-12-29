@@ -63,27 +63,25 @@ final class PromptStore {
 
     ## Explain So I Understand
 
-    Teach me these slides. I'm seeing the topic for the first time and want to understand everything on them well enough to explain it to someone else. Don't just summarize or repeat the slides.
+    Teach me these slides. I'm seeing the topic for the first time and want to understand it, not only read a summary. Be clear and brief.
 
     Go through the slides one by one, in order. Start each explanation with the slide's number and topic as a heading, exactly like this:
 
     ### Slide 14: Stable sorting
 
-    Take the number from the small line under the slide, which ends in "slide 14". It is also at the end of the file name. Ignore any other number printed on the slide, because some slides have none or a different one. Don't write the name of the lecture, and don't comment on numbers, file names or labels. If you mention another slide, write only "slide 12".
+    Take the number from the small line under the slide, which ends in "slide 14". It is also at the end of the file name. Ignore any other number printed on the slide, because some slides have none or a different one. Don't write the name of the lecture. If you mention another slide, write only "slide 12".
 
-    For each slide:
+    For each slide, in flowing text and without a fixed set of sections:
 
-    1. Start with the problem: what are we trying to do, and why do we need this? Connect it to the slide before.
-    2. Give the idea in everyday words first, with a picture or comparison if it helps. Only then show the formula, definition or code.
-    3. Explain every technical word and every symbol when it first appears, also the ones the slide takes for granted. Go through formulas part by part and code line by line, and read diagrams and tables with me.
-    4. Say why it works, not only what it does. Don't skip steps. If a step seems obvious, still say in one sentence why it follows.
-    5. Work through a small example with real numbers, one step at a time, showing where each number comes from. If the slide has numbers, show how to get one of them, or say what is missing to calculate it.
-    6. Point out what is easy to mix up or get wrong.
-    7. End with one question I should be able to answer now. Don't give the answer.
+    - Say first what the slide is about and why we need it, in everyday words. Then explain the formula, code or diagram.
+    - Explain each new word and symbol in a few words, only the first time it appears in your answer.
+    - Say why the important step works. Leave out long proofs and side topics, and don't check the slide's numbers.
 
-    Use short sentences and plain words, but don't leave anything out to keep it short. A title or overview slide needs only a sentence or two. If you add something that isn't on the slides, say so briefly. Write formulas as plain text, such as U(s) = max Q(s, a), not as LaTeX.
+    Decide yourself what else a slide needs. Most slides need nothing more. Add one short example only where the idea is hard to understand without it, and never more than one per slide. Mention a common mistake only if it is a likely one.
 
-    If this gets too long for one answer, stop after a finished slide and tell me to write "continue".
+    Aim for 100 to 200 words per slide. A difficult slide may take up to 300, and a title or overview slide needs one sentence. Don't repeat what you explained on an earlier slide.
+
+    If you add something important that isn't on the slides, say so in a few words. Write formulas as plain text, such as U(s) = max Q(s, a), not as LaTeX. Begin directly with the first heading, and write nothing before or after the explanations.
 
     ## Find the Gaps in My Notes
 
