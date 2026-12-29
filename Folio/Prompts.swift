@@ -102,5 +102,8 @@ final class PromptStore {
     End every answer with its slide in brackets, written exactly like the label \
     under the slide.
 
+    If a card needs code, put the code in a ``` block, and the slide on the line \
+    after it.
+
     """
 }

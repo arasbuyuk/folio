@@ -17,10 +17,10 @@ struct PracticeView: View {
                 .font(.callout)
                 ScrollView {
                     VStack(spacing: 12) {
-                        Text(styled(card.question)).font(.title2.weight(.semibold))
+                        content(card.question).font(.title2.weight(.semibold))
                         if practice.isRevealed {
                             Divider()
-                            Text(styled(card.answer)).font(.title3)
+                            content(card.answer).font(.title3)
                         }
                     }
                     .multilineTextAlignment(.center)
@@ -50,6 +50,20 @@ struct PracticeView: View {
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.background)
+    }
+
+    private func content(_ text: String) -> some View {
+        ForEach(Array(Card.parts(of: text).enumerated()), id: \.offset) { _, part in
+            if part.isCode {
+                Text(part.text)
+                    .font(.system(size: 14, design: .monospaced))
+                    .multilineTextAlignment(.leading)
+                    .padding(10)
+                    .background(.quaternary, in: .rect(cornerRadius: 6))
+            } else {
+                Text(styled(part.text))
+            }
+        }
     }
 
     /// Shows bold text, code and links, and keeps the line breaks.

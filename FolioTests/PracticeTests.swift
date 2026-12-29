@@ -47,6 +47,46 @@ struct PracticeTests {
         #expect(cards[1].answer == "Yes" && cards[1].pdf == nil)
     }
 
+    @Test func keepsCodeInCards() throws {
+        let code = "```python\ndef f(x):\n    # Not a heading\n    if x:\n        return 3\n\nprint(f(1))\n```"
+        let indented = code.components(separatedBy: "\n").map { "  " + $0 }.joined(separator: "\n")
+        let cards = Card.cards(in: """
+        Q: What does this print?
+        \(code)
+        A: It prints 3:
+
+        \(code)
+
+        ([Lecture 03, slide 4](Lecture%2003.pdf#page=4))
+
+        Not part of the card.
+
+        - Q: In a list?
+          A: Yes
+        \(indented)
+
+        Q: Never closed?
+        A: ```python
+        Q: Still found?
+        A: Yes
+        """, note: note)
+        try #require(cards.count == 3, "An answer that is only an open ``` has no text")
+        #expect(Card.cards(in: "Q: One?\nA: \(code)\n\nQ: Two?\nA: 2\n\n```\nx\n```", note: note).map(\.answer) == ["\n\(code)\n", "2\n```\nx\n```\n"])
+        #expect(cards[0].question == "What does this print?\n\(code)\n")
+        #expect(cards[0].answer == "It prints 3:\n\(code)\n([Lecture 03, slide 4](Lecture%2003.pdf#page=4))")
+        #expect(cards[0].slideNumber == 4)
+        #expect(cards[1].answer == "Yes\n\(code)\n")
+        #expect(cards[2].question == "Still found?")
+
+        let parts = Card.parts(of: cards[0].answer)
+        #expect(parts.map(\.isCode) == [false, true, false])
+        #expect(parts[1].text.hasPrefix("def f(x):\n    # Not") && parts[1].text.hasSuffix("return 3\n\nprint(f(1))"))
+
+        // All cards in one block, twice.
+        let block = "```\nQ: One\nA: 1\n\nQ: Two\nA: 2\n```\n"
+        #expect(Card.cards(in: block + "\nText\n\n" + block, note: note).map(\.answer) == ["1", "2", "1", "2"])
+    }
+
     @Test func wrongCardsComeBackAndTheScheduleIsKept() {
         let text = "Q: One\nA: 1\n\nQ: Two\nA: 2"
         let practice = makePractice(text)
