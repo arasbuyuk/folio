@@ -32,14 +32,20 @@ minimum=$(plutil -extract LSMinimumSystemVersion raw $app/Contents/Info.plist)
 
 out=build.noindex/Folio-$version
 rm -rf $out
-mkdir -p $out/disk
+mkdir -p $out
 ditto -c -k --keepParent $app $out/Folio.zip
-# The disk image shows Folio next to a link to the Applications folder.
-ditto $app $out/disk/Folio.app
-ln -s /Applications $out/disk/Applications
-cp scripts/install-guide.txt "$out/disk/Read Me First.txt"
-hdiutil create -quiet -volname Folio -srcfolder $out/disk -format UDZO $out/Folio.dmg
-rm -r $out/disk
+
+# The disk image shows Folio, the Applications folder and the first steps.
+hdiutil create -quiet -volname Folio -size 40m -fs HFS+ $out/draft.dmg
+disk=$(mktemp -d)
+hdiutil attach -quiet -nobrowse -mountpoint $disk $out/draft.dmg
+trap 'hdiutil detach -quiet -force $disk 2>/dev/null || true' EXIT
+ditto $app $disk/Folio.app
+ln -s /Applications $disk/Applications
+swift scripts/disk-image.swift $disk
+hdiutil detach -quiet $disk
+hdiutil convert -quiet $out/draft.dmg -format UDZO -o $out/Folio.dmg
+rm $out/draft.dmg
 swift scripts/sign.swift release $out/Folio.zip $version $minimum "$FOLIO_KEY" > $out/release.json
 echo "Made $out"
 

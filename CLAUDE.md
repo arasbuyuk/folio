@@ -169,8 +169,8 @@ because everything in there is copied into the app.
   repository in `~/Library/Application Support/Folio Release`. Folio refuses
   anything else. The key can never change after the first release.
 - **Folio isn't notarized by Apple** (the owner's choice: it costs 99 USD a year).
-  People have to allow it once in System Settings; `scripts/install-guide.txt`
-  explains how. Updates don't need that, because Folio downloads them itself.
+  People have to allow it once in System Settings; the window of
+  the download (`scripts/disk-image.swift`) and the README explain how. Updates don't need that, because Folio downloads them itself.
 - **`install.sh` is for this Mac only.** It never replaces an open
   Folio. It leaves the new version in
   `~/Library/Application Support/Folio/Update.noindex`. The Update button saves
