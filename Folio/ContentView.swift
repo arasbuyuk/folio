@@ -9,6 +9,7 @@ struct ContentView: View {
     let note: NoteModel
     let index: LibraryIndex
     let prompts: PromptStore
+    let practice: PracticeModel
     @AppStorage("sidebarTab") private var sidebarTab = SidebarView.Tab.slides
     @State private var columns = NavigationSplitViewVisibility.all
     @State private var isTrayShown = true
@@ -27,10 +28,14 @@ struct ContentView: View {
                 PDFReaderView(pdfView: reader.pdfView)
                     .overlay {
                         if reader.document == nil { emptyState }
+                        if practice.isPracticing { practiceCover }
                     }
                     .frame(minHeight: 200)
                     .layoutPriority(1)
-                if isNoteShown {
+                if practice.isPracticing {
+                    PracticeView(practice: practice, onReveal: revealAnswer, onStop: stopPracticing)
+                        .frame(minHeight: 220, idealHeight: 280)
+                } else if isNoteShown {
                     NoteView(note: note, reader: reader, folder: folder)
                         .frame(minHeight: 160, idealHeight: 220)
                 }
@@ -76,6 +81,26 @@ struct ContentView: View {
         }
         // The tray draws slides from the file, so highlights appear once saved.
         .onChange(of: reader.saveCount) { tray.refresh() }
+        .environment(practice)
+        .onChange(of: index.version, initial: true) {
+            practice.readNotes(index.files.values)
+            readCardsInNote()
+        }
+        .onChange(of: note.text) { readCardsInNote() }
+        .onChange(of: practice.isPracticing) { _, isPracticing in
+            guard isPracticing else { return }
+            reader.rememberPlace()
+            // Typing must not go into a text field during practice.
+            reader.focusPDF()
+        }
+        .sheet(isPresented: isChoosingExam) {
+            if let examFolder = practice.examFolder { ExamDateView(practice: practice, folder: examFolder) }
+        }
+        .alert("Practice", isPresented: hasPracticeError) {
+            Button("OK") {}
+        } message: {
+            Text(practice.errorMessage ?? "")
+        }
         .onChange(of: folder.root, initial: true) { index.update(root: folder.root) }
         .onChange(of: index.focusRequests) {
             columns = .all
@@ -123,6 +148,7 @@ struct ContentView: View {
 
     /// Handles a key pressed while reading. Returns whether it did something.
     private func handle(_ key: KeyListener.Key, isRepeat: Bool) -> Bool {
+        if practice.isPracticing { return handleInPractice(key) }
         // Holding an arrow key keeps moving; other keys act only once.
         switch key {
         case .left: reader.showPreviousSlide()
@@ -139,6 +165,57 @@ struct ContentView: View {
         default: return false
         }
         return true
+    }
+
+    // MARK: Practice
+
+    private func handleInPractice(_ key: KeyListener.Key) -> Bool {
+        switch key {
+        case .escape: stopPracticing()
+        case .space: if practice.card != nil { revealAnswer() }
+        case .character(let text): if let grade = Int(text).flatMap(Grade.init) { practice.grade(grade) }
+        // The slides around the answer may help, so allow turning pages then.
+        case .left: if practice.isRevealed { reader.showPreviousSlide() }
+        case .right: if practice.isRevealed { reader.showNextSlide() }
+        }
+        return true
+    }
+
+    private func revealAnswer() {
+        practice.reveal()
+        guard let card = practice.card, let pdf = card.pdf, let url = reader.memory.locate(pdf.path) else { return }
+        reader.show(url, slideNumber: card.slideNumber)
+    }
+
+    private func stopPracticing() {
+        practice.stop()
+        reader.goBack()
+    }
+
+    /// The note may be newer than the index, which reads only saved files.
+    private func readCardsInNote() {
+        if let url = note.url, note.exists { practice.readNote(note.text, at: url) }
+    }
+
+    /// Hides the slide until the answer is shown, because it could give it away.
+    @ViewBuilder private var practiceCover: some View {
+        let hasSlide = practice.card?.pdf != nil
+        if !practice.isRevealed || !hasSlide {
+            Rectangle().fill(.background).overlay {
+                if practice.card != nil {
+                    Text(practice.isRevealed ? "This card has no slide link." : "Answer in your head first.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private var isChoosingExam: Binding<Bool> {
+        Binding { practice.examFolder != nil } set: { if !$0 { practice.examFolder = nil } }
+    }
+
+    private var hasPracticeError: Binding<Bool> {
+        Binding { practice.errorMessage != nil } set: { if !$0 { practice.errorMessage = nil } }
     }
 
     /// Adds text to the end of the note and shows it.
@@ -294,6 +371,15 @@ struct ContentView: View {
             Button("Snip", systemImage: "scissors") { snip() }
                 .disabled(reader.document == nil)
                 .help("Drag a box around part of a slide to add only that to the tray (X)")
+            let dueCount = practice.dueCards().count
+            Menu {
+                Button("This Lecture (\(note.url.map { practice.dueCards(in: $0).count } ?? 0) due)") { practice.start(note: note.url) }
+                    .disabled(note.url == nil)
+                Button("All Lectures (\(dueCount) due)") { practice.start(note: nil) }
+            } label: {
+                Label("Practice", systemImage: dueCount > 0 ? "graduationcap.fill" : "graduationcap")
+            }
+            .help(dueCount > 0 ? "Practice: \(dueCount) cards due" : "Practice with cards from your notes")
             Button("Show or Hide Notes", systemImage: "square.and.pencil") { isNoteShown.toggle() }
                 .help("Show or hide the note for this PDF")
             Button("Show or Hide Tray", systemImage: "sidebar.trailing") { isTrayShown.toggle() }

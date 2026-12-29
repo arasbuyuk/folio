@@ -84,7 +84,8 @@ final class ReaderModel {
         show(url, slideNumber: slideNumber)
     }
 
-    private func show(_ url: URL, slideNumber: Int?) {
+    /// Like `open`, but Back skips it.
+    func show(_ url: URL, slideNumber: Int?) {
         if let slideNumber, url.path == document?.documentURL?.path {
             showSlide(at: slideNumber - 1)
             return
@@ -198,7 +199,8 @@ final class ReaderModel {
         document?.documentURL.map { Place(url: $0, pageIndex: pageIndex) }
     }
 
-    private func rememberPlace() {
+    /// Notes the current place, so that Back returns to it.
+    func rememberPlace() {
         guard let currentPlace, backPlaces.last != currentPlace else { return }
         backPlaces.append(currentPlace)
         forwardPlaces = []

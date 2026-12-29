@@ -9,6 +9,7 @@ struct FolioApp: App {
     @State private var note = NoteModel()
     @State private var index = LibraryIndex()
     @State private var prompts = PromptStore()
+    @State private var practice = PracticeModel()
     @AppStorage("showsNotes") private var isNoteShown = false
 
     init() {
@@ -25,7 +26,7 @@ struct FolioApp: App {
     var body: some Scene {
         // `Window` (not `WindowGroup`) means there is exactly one window.
         Window("Folio", id: "main") {
-            ContentView(reader: reader, tray: tray, folder: folder, note: note, index: index, prompts: prompts)
+            ContentView(reader: reader, tray: tray, folder: folder, note: note, index: index, prompts: prompts, practice: practice)
                 .onAppear { reader.openLast() }
         }
         .commands {
@@ -53,6 +54,16 @@ struct FolioApp: App {
                 Button("Add Slides to Tray…") { reader.slidePrompt = .addToTray }
                     .keyboardShortcut("s", modifiers: [.command, .shift])
                     .disabled(reader.document == nil)
+            }
+            CommandMenu("Practice") {
+                Button("Practice This Lecture") { practice.start(note: note.url) }
+                    .keyboardShortcut("r")
+                    .disabled(note.url == nil)
+                Button("Practice All Lectures") { practice.start(note: nil) }
+                    .keyboardShortcut("r", modifiers: [.command, .shift])
+                Divider()
+                Button("Exam Date…") { practice.examFolder = note.folder }
+                    .disabled(note.url == nil)
             }
             CommandMenu("Go") {
                 Button("Previous Slide") { reader.showPreviousSlide() }

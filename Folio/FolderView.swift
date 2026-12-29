@@ -5,6 +5,7 @@ struct FolderView: View {
     let folder: FolderModel
     let openPath: String?
     let onOpen: (URL) -> Void
+    @Environment(PracticeModel.self) private var practice
 
     var body: some View {
         if let root = folder.root {
@@ -32,6 +33,9 @@ struct FolderView: View {
     private func header(_ root: URL) -> some View {
         HStack {
             Text(root.lastPathComponent).lineLimit(1)
+            if let exam = practice.examText(ofFolder: root) {
+                Text(exam).foregroundStyle(.secondary).lineLimit(1)
+            }
             Spacer()
             Button("Choose Another Folder", systemImage: "folder.badge.gearshape") { folder.showChoosePanel() }
                 .labelStyle(.iconOnly)
@@ -39,6 +43,7 @@ struct FolderView: View {
                 .help("Choose another folder")
         }
         .padding(.trailing, 8)
+        .contextMenu { Button("Exam Date…") { practice.examFolder = root } }
     }
 
     private func chooser(_ title: String, _ text: String) -> some View {
@@ -82,6 +87,7 @@ private struct FolderRows: View {
 private struct SubfolderRow: View {
     let folder: FolderModel
     let item: FolderItem
+    @Environment(PracticeModel.self) private var practice
     @State private var isExpanded = false
 
     var body: some View {
@@ -91,14 +97,23 @@ private struct SubfolderRow: View {
                 FolderRows(folder: folder, items: folder.items(in: item.url) ?? [])
             }
         } label: {
-            Label(item.url.lastPathComponent, systemImage: "folder")
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(.rect)
-                .onTapGesture { withAnimation { isExpanded.toggle() } }
-                // On the label only: on the whole group, it would also stop
-                // the PDFs inside from being chosen.
-                .selectionDisabled()
+            Label {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(item.url.lastPathComponent).lineLimit(1)
+                    if let exam = practice.examText(ofFolder: item.url) {
+                        Text(exam).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            } icon: {
+                Image(systemName: "folder")
+            }
+            .contextMenu { Button("Exam Date…") { practice.examFolder = item.url } }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+            .onTapGesture { withAnimation { isExpanded.toggle() } }
+            // On the label only: on the whole group, it would also stop
+            // the PDFs inside from being chosen.
+            .selectionDisabled()
         }
     }
 }
