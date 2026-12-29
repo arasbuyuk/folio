@@ -4,6 +4,9 @@ import SwiftUI
 @Observable
 final class TrayModel {
     private(set) var slides: [Slide] = []
+    /// True for a moment after copying, so the button can confirm it.
+    private(set) var justCopied = false
+    var errorMessage: String?
 
     func add(_ slide: Slide) {
         guard !contains(slide.id) else { return }
@@ -20,5 +23,20 @@ final class TrayModel {
 
     func clear() {
         slides = []
+    }
+
+    func copyAll() {
+        guard !slides.isEmpty else { return }
+        do {
+            try SlideExporter.copy(slides)
+        } catch {
+            errorMessage = error.localizedDescription
+            return
+        }
+        justCopied = true
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            justCopied = false
+        }
     }
 }

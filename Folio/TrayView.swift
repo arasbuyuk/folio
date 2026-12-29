@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct TrayView: View {
-    let tray: TrayModel
+    @Bindable var tray: TrayModel
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -26,12 +26,24 @@ struct TrayView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+        .alert("Copying failed", isPresented: hasError) {
+            Button("OK") {}
+        } message: {
+            Text(tray.errorMessage ?? "")
+        }
+    }
+
+    private var hasError: Binding<Bool> {
+        Binding { tray.errorMessage != nil } set: { if !$0 { tray.errorMessage = nil } }
     }
 
     private var footer: some View {
         HStack {
             Button("Clear") { tray.clear() }
             Spacer()
+            Button(tray.justCopied ? "Copied" : "Copy All") { tray.copyAll() }
+                .buttonStyle(.borderedProminent)
+                .help("Copy all slides as PNG files (⇧⌘C)")
         }
         .disabled(tray.slides.isEmpty)
         .padding(12)

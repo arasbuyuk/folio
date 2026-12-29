@@ -6,6 +6,10 @@ struct FolioApp: App {
     @State private var reader = ReaderModel()
     @State private var tray = TrayModel()
 
+    init() {
+        SlideExporter.removeOldExports()
+    }
+
     var body: some Scene {
         // `Window` (not `WindowGroup`) means there is exactly one window.
         Window("Folio", id: "main") {
@@ -15,6 +19,11 @@ struct FolioApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Open…") { reader.showOpenPanel() }
                     .keyboardShortcut("o")
+            }
+            CommandGroup(after: .pasteboard) {
+                Button("Copy All Slides") { tray.copyAll() }
+                    .keyboardShortcut("c", modifiers: [.command, .shift])
+                    .disabled(tray.slides.isEmpty)
             }
             CommandGroup(after: .textEditing) {
                 Button("Find") { reader.isSearching = true }
