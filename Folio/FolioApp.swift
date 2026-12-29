@@ -3,7 +3,7 @@ import SwiftUI
 @main
 struct FolioApp: App {
     // `@State` keeps one model alive for as long as the app runs.
-    @State private var reader = ReaderModel()
+    @State private var reader = ReaderModel(memory: FileMemory())
     @State private var tray = TrayModel()
     @State private var folder = FolderModel()
     @State private var note = NoteModel()
@@ -17,11 +17,17 @@ struct FolioApp: App {
         // `Window` (not `WindowGroup`) means there is exactly one window.
         Window("Folio", id: "main") {
             ContentView(reader: reader, tray: tray, folder: folder, note: note)
+                .onAppear { reader.openLast() }
         }
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Open…") { reader.showOpenPanel() }
                     .keyboardShortcut("o")
+                Menu("Open Recent") {
+                    ForEach(reader.memory.recent, id: \.self) { url in
+                        Button(url.deletingPathExtension().lastPathComponent) { reader.open(url) }
+                    }
+                }
                 Button("Choose Lectures Folder…") { folder.showChoosePanel() }
                     .keyboardShortcut("o", modifiers: [.command, .shift])
             }

@@ -29,16 +29,28 @@ final class ReaderModel {
     /// PDFKit's viewer keeps its own page, zoom and scroll position. The model
     /// owns it so buttons and menus can talk to it directly.
     let pdfView: PDFView
+    let memory: FileMemory
 
-    private static let lastPagesKey = "lastPages"
+    /// The slide last jumped to. See `updatePageIndex`.
+    private var jumpTarget: PDFPage?
 
-    init() {
+    /// The path the open PDF had before it was renamed or moved, if Folio
+    /// noticed that just now.
+    private(set) var previousPath: String?
+
+    init(memory: FileMemory) {
+        self.memory = memory
         pdfView = ReaderPDFView()
         pdfView.displayMode = .singlePageContinuous
         pdfView.autoScales = true
         // PDFView claims dropped files but ignores them. Without this, a PDF
         // dropped on the page would never reach ContentView's drop handler.
         pdfView.unregisterDraggedTypes()
+    }
+
+    /// Opens the PDF that was open last time, if it still exists.
+    func openLast() {
+        if document == nil, let url = memory.recent.first { open(url) }
     }
 
     var title: String {
@@ -68,12 +80,14 @@ final class ReaderModel {
             errorMessage = "“\(url.lastPathComponent)” could not be opened as a PDF."
             return
         }
+        previousPath = memory.didOpen(url)
         // Read this first: showing the document reports page 1 as the current
         // page, which would overwrite the remembered one.
-        let startPage = slideNumber.map { $0 - 1 } ?? savedLastPages[url.path] ?? 0
+        let startPage = slideNumber.map { $0 - 1 } ?? memory.pageIndex(for: url) ?? 0
 
         searchText = ""
         clearMatches()
+        jumpTarget = nil
         document = newDocument
         fileDate = newFileDate
         hasUnsavedHighlights = false
@@ -86,15 +100,25 @@ final class ReaderModel {
 
     // MARK: Current page
 
-    /// Called whenever PDFKit reports that another page is showing.
-    func pageDidChange() {
-        guard let document, let page = pdfView.currentPage, page.document === document else { return }
-        pageIndex = document.index(for: page)
-        if let path = document.documentURL?.path {
-            var pages = savedLastPages
-            pages[path] = pageIndex
-            UserDefaults.standard.set(pages, forKey: Self.lastPagesKey)
-        }
+    /// Called whenever the PDF scrolls or PDFKit reports another page.
+    ///
+    /// PDFKit calls the slide in the middle of the window the current one. In a
+    /// tall window that can be the slide below the one just opened, so a slide
+    /// that was jumped to stays current for as long as all of it is visible.
+    func updatePageIndex() {
+        guard let document else { return }
+        if let target = jumpTarget, !isFullyVisible(target) { jumpTarget = nil }
+        guard let page = jumpTarget ?? pdfView.currentPage, page.document === document else { return }
+        let index = document.index(for: page)
+        if index != pageIndex { pageIndex = index }
+        if let url = document.documentURL { memory.setPageIndex(index, for: url) }
+    }
+
+    private func isFullyVisible(_ page: PDFPage) -> Bool {
+        // Before the window is laid out there is nothing to measure yet.
+        guard pdfView.window != nil, pdfView.bounds.height > 0 else { return true }
+        let frame = pdfView.convert(page.bounds(for: .cropBox), from: page)
+        return frame.minY >= -1 && frame.maxY <= pdfView.bounds.height + 1
     }
 
     func showNextSlide() { showSlide(at: pageIndex + 1) }
@@ -104,8 +128,9 @@ final class ReaderModel {
     private func showSlide(at index: Int) {
         guard let document, (0..<document.pageCount).contains(index),
               let page = document.page(at: index) else { return }
+        jumpTarget = page
         pdfView.go(to: page)
-        pageDidChange()
+        updatePageIndex()
     }
 
     /// The slide on screen, ready to go into the tray.
@@ -116,10 +141,6 @@ final class ReaderModel {
     /// Same id as `currentSlide`, without drawing a thumbnail.
     var currentSlideID: Slide.ID? {
         document.map { Slide.id(document: $0, pageIndex: pageIndex) }
-    }
-
-    private var savedLastPages: [String: Int] {
-        UserDefaults.standard.dictionary(forKey: Self.lastPagesKey) as? [String: Int] ?? [:]
     }
 
     func focusPDF() {
@@ -178,6 +199,7 @@ final class ReaderModel {
             try Highlighter.save(document, to: url, lastKnownDate: fileDate)
             fileDate = Highlighter.modificationDate(of: url)
             hasUnsavedHighlights = false
+            memory.didReplaceFile(at: url)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -226,7 +248,9 @@ final class ReaderModel {
         guard let page = match.pages.first else { return }
         // Show the whole slide, not just the line that matched. When zoomed in,
         // the match can still be out of view, so then scroll to it.
+        jumpTarget = page
         pdfView.go(to: page)
+        updatePageIndex()
         let matchFrame = pdfView.convert(match.bounds(for: page), from: page)
         if !pdfView.bounds.contains(matchFrame) { pdfView.go(to: match) }
         pdfView.setCurrentSelection(match, animate: true)

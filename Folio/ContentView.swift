@@ -47,8 +47,14 @@ struct ContentView: View {
             if !isSearching { reader.focusPDF() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .PDFViewPageChanged, object: reader.pdfView)) { _ in
-            reader.pageDidChange()
+            reader.updatePageIndex()
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSScrollView.didLiveScrollNotification)) { notification in
+            // Other lists scroll too, so check that it was the PDF.
+            if let view = notification.object as? NSView, view.isDescendant(of: reader.pdfView) { reader.updatePageIndex() }
+        }
+        // PDFs opened from Finder or dropped on the Dock icon.
+        .onOpenURL { reader.open($0) }
         // Files may have changed while another app was in front.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             folder.refresh()
