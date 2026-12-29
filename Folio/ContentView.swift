@@ -76,6 +76,7 @@ struct ContentView: View {
     private var subtitle: String {
         guard let document = reader.document else { return "" }
         let page = "Slide \(reader.pageIndex + 1) of \(document.pageCount)"
+        if reader.hasNoMatches { return page + ", no matches" }
         guard !reader.matches.isEmpty else { return page }
         return page + ", match \(reader.matchIndex + 1) of \(reader.matches.count)"
     }

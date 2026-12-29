@@ -126,6 +126,8 @@ final class ReaderModel {
     func showNextMatch() { moveMatch(by: 1) }
     func showPreviousMatch() { moveMatch(by: -1) }
 
+    var hasNoMatches: Bool { !searchedText.isEmpty && matches.isEmpty }
+
     private func moveMatch(by step: Int) {
         guard searchText == searchedText else { return search() }
         guard !matches.isEmpty else { return }
@@ -136,7 +138,12 @@ final class ReaderModel {
     private func showMatch() {
         guard matches.indices.contains(matchIndex) else { return }
         let match = matches[matchIndex]
-        pdfView.go(to: match)
+        guard let page = match.pages.first else { return }
+        // Show the whole slide, not just the line that matched. When zoomed in,
+        // the match can still be out of view, so then scroll to it.
+        pdfView.go(to: page)
+        let matchFrame = pdfView.convert(match.bounds(for: page), from: page)
+        if !pdfView.bounds.contains(matchFrame) { pdfView.go(to: match) }
         pdfView.setCurrentSelection(match, animate: true)
     }
 
