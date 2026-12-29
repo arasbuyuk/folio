@@ -8,18 +8,44 @@
 
 /* Begin PBXFileReference section */
 		F0110000000000000000000A /* Folio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Folio.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F01100000000000000000102 /* FolioTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FolioTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		F01100000000000000000110 /* Exceptions for "Folio" folder in "FolioTests" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				FolioApp.swift,
+			);
+			target = F01100000000000000000101 /* FolioTests */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		F0110000000000000000000B /* Folio */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				F01100000000000000000110 /* Exceptions for "Folio" folder in "FolioTests" target */,
+			);
 			path = Folio;
+			sourceTree = "<group>";
+		};
+		F01100000000000000000103 /* FolioTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = FolioTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		F0110000000000000000000C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F01100000000000000000105 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -33,6 +59,7 @@
 			isa = PBXGroup;
 			children = (
 				F0110000000000000000000B /* Folio */,
+				F01100000000000000000103 /* FolioTests */,
 				F0110000000000000000000E /* Products */,
 			);
 			sourceTree = "<group>";
@@ -41,6 +68,7 @@
 			isa = PBXGroup;
 			children = (
 				F0110000000000000000000A /* Folio.app */,
+				F01100000000000000000102 /* FolioTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -68,6 +96,27 @@
 			productReference = F0110000000000000000000A /* Folio.app */;
 			productType = "com.apple.product-type.application";
 		};
+		F01100000000000000000101 /* FolioTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F01100000000000000000107 /* Build configuration list for PBXNativeTarget "FolioTests" */;
+			buildPhases = (
+				F01100000000000000000104 /* Sources */,
+				F01100000000000000000105 /* Frameworks */,
+				F01100000000000000000106 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F0110000000000000000000B /* Folio */,
+				F01100000000000000000103 /* FolioTests */,
+			);
+			name = FolioTests;
+			productName = FolioTests;
+			productReference = F01100000000000000000102 /* FolioTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -91,6 +140,7 @@
 			projectRoot = "";
 			targets = (
 				F0110000000000000000000F /* Folio */,
+				F01100000000000000000101 /* FolioTests */,
 			);
 		};
 /* End PBXProject section */
@@ -103,10 +153,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F01100000000000000000106 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		F01100000000000000000011 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F01100000000000000000104 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -175,6 +239,32 @@
 			};
 			name = Release;
 		};
+		F01100000000000000000108 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = local.folio.FolioTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		F01100000000000000000109 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = local.folio.FolioTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -192,6 +282,15 @@
 			buildConfigurations = (
 				F01100000000000000000015 /* Debug */,
 				F01100000000000000000016 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F01100000000000000000107 /* Build configuration list for PBXNativeTarget "FolioTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F01100000000000000000108 /* Debug */,
+				F01100000000000000000109 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
