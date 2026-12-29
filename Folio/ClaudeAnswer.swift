@@ -6,8 +6,12 @@ enum ClaudeAnswer {
     /// a link. `pdfs` are the lectures it may name. If two have the same name,
     /// the first one counts.
     static func markdown(_ answer: String, pdfs: [URL], noteFolder: URL, date: Date = .now) -> String {
-        let text = linkingSlides(in: withoutCodeFence(answer), pdfs: pdfs, noteFolder: noteFolder)
+        let text = prepared(answer, pdfs: pdfs, noteFolder: noteFolder)
         return "## From Claude, \(date.formatted(date: .long, time: .omitted))\n\n\(text)\n"
+    }
+
+    static func prepared(_ answer: String, pdfs: [URL], noteFolder: URL) -> String {
+        linkingSlides(in: withoutCodeFence(answer), pdfs: pdfs, noteFolder: noteFolder)
     }
 
     static func linkingSlides(in text: String, pdfs: [URL], noteFolder: URL) -> String {

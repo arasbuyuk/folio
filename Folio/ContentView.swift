@@ -10,6 +10,8 @@ struct ContentView: View {
     let index: LibraryIndex
     let prompts: PromptStore
     let practice: PracticeModel
+    /// Where Claude's answers are pasted from. Tests use one of their own.
+    var pasteboard = NSPasteboard.general
     @AppStorage("sidebarTab") private var sidebarTab = SidebarView.Tab.slides
     @State private var columns = NavigationSplitViewVisibility.all
     @State private var isTrayShown = true
@@ -30,6 +32,17 @@ struct ContentView: View {
                         if reader.document == nil { emptyState }
                         if practice.isPracticing { practiceCover }
                     }
+                    // The right column shows explanations, so say so if it is hidden.
+                    .overlay(alignment: .topTrailing) {
+                        if !isTrayShown && !explanations.isEmpty {
+                            Button("Explanation", systemImage: "text.bubble") { isTrayShown = true }
+                                .buttonStyle(.plain)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .background(.regularMaterial, in: .capsule)
+                                .padding(12)
+                        }
+                    }
                     .frame(minHeight: 200)
                     .layoutPriority(1)
                 if practice.isPracticing {
@@ -42,8 +55,19 @@ struct ContentView: View {
             }
         }
         .inspector(isPresented: $isTrayShown) {
-            TrayView(tray: tray, prompts: prompts, note: note) { reader.open($0.url, slideNumber: $0.number) }
-                .inspectorColumnWidth(min: 170, ideal: 210, max: 320)
+            // Not a split view: that would forget its sizes on every slide
+            // without an explanation.
+            GeometryReader { column in
+                VStack(spacing: 0) {
+                    if !explanations.isEmpty {
+                        ExplanationView(explanations: explanations, onEdit: edit, onRemove: note.remove, onOpenLink: openLink)
+                            .frame(height: column.size.height * (tray.slides.isEmpty ? 0.7 : 0.5))
+                        Divider()
+                    }
+                    TrayView(tray: tray, prompts: prompts, note: note) { reader.open($0.url, slideNumber: $0.number) }
+                }
+            }
+            .inspectorColumnWidth(min: 170, ideal: 240, max: 520)
         }
         .navigationTitle(reader.title)
         .navigationSubtitle(subtitle)
@@ -130,17 +154,24 @@ struct ContentView: View {
         } message: { prompt in
             Text(prompt == .goTo ? "Type a slide number." : "Type slide numbers, such as 12-18, 20.")
         }
-        .onChange(of: note.isPastingAnswer) { _, isPasting in
-            if isPasting && note.exists { pasteAnswer() }
+        .onChange(of: note.pasting) { _, pasting in
+            guard pasting != nil else { return }
+            if note.exists {
+                paste()
+            } else if note.earlierNote != nil {
+                note.pasting = nil
+                isNoteShown = true
+                reader.errorMessage = "This PDF was renamed or moved. Choose under the slides which note to use, then paste again."
+            }
         }
         .alert("Start a note for this PDF?", isPresented: isAskingToStartNote) {
             Button("Start a Note and Paste") {
                 note.start()
-                if note.exists { pasteAnswer() }
+                if note.exists { paste() }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This creates “\(note.url?.lastPathComponent ?? "")” next to the PDF and adds Claude’s answer to it.")
+            Text("This creates “\(note.url?.lastPathComponent ?? "")” next to the PDF and adds the text you copied from Claude to it.")
         }
         .onChange(of: reader.slidePrompt) { _, prompt in
             if prompt != nil { slideNumbers = "" }
@@ -160,6 +191,7 @@ struct ContentView: View {
         case .escape:
             guard reader.isSnipping else { return false }
             reader.cancelSnip()
+        case .character("e"): if !isRepeat { note.pasting = .explanation }
         case .character("h"): if !isRepeat { reader.toggleHighlight() }
         case .character(let text):
             guard let color = HighlightColor.allCases.first(where: { $0.key == text }) else { return false }
@@ -224,6 +256,31 @@ struct ContentView: View {
     private func addToNote(_ text: String) {
         isNoteShown = true
         note.append(text)
+    }
+
+    // MARK: Explanations
+
+    /// What Claude said about the slide on screen. During practice it could
+    /// give the answer away, so it waits until the answer is shown.
+    private var explanations: [Explanation] {
+        practice.isPracticing && !practice.isRevealed ? [] : note.explanations(ofSlide: reader.pageIndex + 1)
+    }
+
+    private func edit(_ explanation: Explanation) {
+        isNoteShown = true
+        note.pendingSearch = explanation.section.components(separatedBy: "\n")[0]
+    }
+
+    private func openLink(_ address: String) {
+        if let folder = note.folder, let target = SlideLink.target(of: address, noteFolder: folder) {
+            if let pdf = reader.memory.locate(target.pdf.path) {
+                reader.open(pdf, slideNumber: target.slideNumber)
+            } else {
+                reader.errorMessage = "“\(target.pdf.lastPathComponent)” could not be found."
+            }
+        } else if let url = URL(string: address), ["http", "https"].contains(url.scheme?.lowercased()) {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     /// Adds a part of a slide to the tray.
@@ -307,19 +364,28 @@ struct ContentView: View {
     /// Asks before pasting if there is no note yet, because Folio makes one
     /// only when told to.
     private var isAskingToStartNote: Binding<Bool> {
-        Binding { note.isPastingAnswer && !note.exists } set: { if !$0 { note.isPastingAnswer = false } }
+        Binding { note.pasting != nil && !note.exists && note.earlierNote == nil } set: { if !$0 { note.pasting = nil } }
     }
 
-    private func pasteAnswer() {
-        note.isPastingAnswer = false
+    private func paste() {
+        let pasting = note.pasting
+        note.pasting = nil
         guard let folder = note.folder, let current = reader.document?.documentURL else { return }
-        guard let answer = NSPasteboard.general.string(forType: .string), !answer.isEmpty else {
-            reader.errorMessage = "Copy Claude’s answer first. There is no text on the clipboard."
+        // Copied slides are files, and a file can also come with its name as text.
+        guard pasteboard.types?.contains(.fileURL) != true,
+              let answer = pasteboard.string(forType: .string), !answer.allSatisfy(\.isWhitespace) else {
+            reader.errorMessage = "Copy Claude’s answer first. There is no text from it on the clipboard."
             return
         }
         let others = index.files.values.filter { !$0.isNote }.map { URL(filePath: $0.path) }
         let pdfs = [current] + tray.slides.map(\.url) + others.sorted { $0.path < $1.path }
-        addToNote(ClaudeAnswer.markdown(answer, pdfs: pdfs, noteFolder: folder))
+        if pasting == .explanation {
+            note.addExplanation(Explanation.markdown(answer, slideNumber: reader.pageIndex + 1, pdf: current, pdfs: pdfs, noteFolder: folder))
+            // The note's panel asks what to do if another app changed the file.
+            if note.hasConflict || note.errorMessage != nil { isNoteShown = true } else { isTrayShown = true }
+        } else {
+            addToNote(ClaudeAnswer.markdown(answer, pdfs: pdfs, noteFolder: folder))
+        }
     }
 
     private var isPrompting: Binding<Bool> {

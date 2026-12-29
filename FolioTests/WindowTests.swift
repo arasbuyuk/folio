@@ -7,6 +7,7 @@ struct WindowTests {
     let folder: TestFolder
     let reader: ReaderModel, tray: TrayModel, note = NoteModel(), practice: PracticeModel
     let window: NSWindow
+    let pasteboard = NSPasteboard.withUniqueName()
     let pdf: URL
 
     init() throws {
@@ -22,7 +23,8 @@ struct WindowTests {
         let view = ContentView(
             reader: reader, tray: tray, folder: FolderModel(), note: note,
             index: LibraryIndex(storage: folder.url.appending(path: "index.json")),
-            prompts: PromptStore(file: folder.url.appending(path: "Prompts.md")), practice: practice)
+            prompts: PromptStore(file: folder.url.appending(path: "Prompts.md")), practice: practice,
+            pasteboard: pasteboard)
         // Far off screen, so that nothing flashes up while testing.
         window = NSWindow(contentRect: CGRect(x: -5000, y: -5000, width: 1200, height: 800),
                           styleMask: [.titled, .resizable], backing: .buffered, defer: false)
@@ -42,7 +44,10 @@ struct WindowTests {
     }
 
     @Test func readingAndPracticingWithTheKeyboard() async throws {
-        defer { window.close() }
+        defer {
+            window.close()
+            pasteboard.releaseGlobally()
+        }
         reader.open(pdf)
         try await Task.sleep(for: .milliseconds(500))
         reader.focusPDF()
@@ -64,6 +69,24 @@ struct WindowTests {
         #expect(reader.isSnipping)
         await press("\u{1b}")
         #expect(!reader.isSnipping)
+
+        // An explanation goes to the slide on screen, and the keyboard keeps
+        // working on the slides afterwards.
+        pasteboard.clearContents()
+        pasteboard.setString("Because of the pivot.", forType: .string)
+        await press("e")
+        #expect(note.explanations(ofSlide: 2).map(\.text) == ["Because of the pivot."])
+        await press("\u{F702}")
+        #expect(reader.pageIndex == 0 && note.explanations(ofSlide: 1).isEmpty)
+        await press("\u{F703}")
+        // Copied slides are files, not an explanation.
+        pasteboard.clearContents()
+        pasteboard.writeObjects([pdf as NSURL])
+        await press("e")
+        #expect(note.explanations(ofSlide: 2).count == 1 && reader.errorMessage != nil)
+        reader.errorMessage = nil
+        try await Task.sleep(for: .milliseconds(500))
+        reader.focusPDF()
 
         // The note's cards are found although no lectures folder is chosen.
         #expect(practice.dueCards().count == 1)

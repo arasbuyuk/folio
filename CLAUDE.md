@@ -35,7 +35,7 @@ synchronized folder), so adding a Swift file needs no project change.
 Window
 - `FolioApp.swift`: launch, the single window, menu commands
 - `ContentView.swift`: window layout, toolbar, keys, dialogs, drag and drop
-- `KeyListener.swift`: single keys (S, H, X, 1-3, arrows, Space, Escape)
+- `KeyListener.swift`: single keys (S, H, X, E, 1-3, arrows, Space, Escape)
 - `SidebarView.swift`: left column, switches between the views below
 
 Reading
@@ -56,6 +56,7 @@ Tray and Claude
 - `SnipView.swift`: dragging a box around part of a slide
 - `Prompts.swift`: the prompts, and the file to edit them
 - `ClaudeAnswer.swift`: turns "Lecture 03, slide 14" in an answer into a link
+- `Explanation.swift`, `ExplanationView.swift`: Claude's text about one slide
 
 Notes and practice
 - `NoteModel.swift`, `NoteView.swift`, `MarkdownEditor.swift`: the note
@@ -94,6 +95,9 @@ because everything in there is copied into the app.
   `Lecture 03.md` is created only by "Start a Note". Edits save after a
   one-second pause. If another app changed the file meanwhile, Folio asks, or
   keeps both versions when there is no time to ask.
+- **Explanations are sections of the note**, headed "Explanation of [slide 14](…)",
+  and shown above the tray when their slide is on screen. The answer's own
+  headings are made smaller, because the next `#` or `##` ends the section.
 - **Slide links are ordinary Markdown**: `[slide 14](Lecture%2003.pdf#page=14)`,
   relative to the note, so other apps understand them. After a rename Folio
   offers to update them, and to rename the note; it never does so by itself.

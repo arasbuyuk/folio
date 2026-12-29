@@ -74,7 +74,7 @@ struct NoteView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Spacer()
-            Button("Paste Answer", systemImage: "doc.on.clipboard") { note.isPastingAnswer = true }
+            Button("Paste Answer", systemImage: "doc.on.clipboard") { note.pasting = .answer }
                 .controlSize(.small)
                 .help("Add the answer you copied from Claude, with links to its slides (⇧⌘V)")
             Button("Link to Slide \(reader.pageIndex + 1)", systemImage: "link") { note.insertLink(to: reader) }

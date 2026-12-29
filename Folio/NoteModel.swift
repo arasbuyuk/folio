@@ -23,8 +23,10 @@ final class NoteModel {
 
     /// Text the editor should insert at the cursor, such as a slide link.
     var pendingInsertion: Insertion?
-    /// True for a moment after choosing "Paste Claude's Answer into Note".
-    var isPastingAnswer = false
+    enum Paste { case answer, explanation }
+    /// What is about to be pasted from Claude: an answer for the end of the
+    /// note, or an explanation of the current slide.
+    var pasting: Paste?
     /// Text the editor should select and scroll to, after a search.
     var pendingSearch: String?
 
@@ -109,8 +111,35 @@ final class NoteModel {
     /// the editor, so Cmd+Z takes it out again.
     func append(_ newText: String) {
         guard exists else { return }
-        let gap = text.isEmpty || text.hasSuffix("\n\n") ? "" : text.hasSuffix("\n") ? "\n" : "\n\n"
-        pendingInsertion = Insertion(text: gap + newText, isAtEnd: true)
+        pendingInsertion = Insertion(text: gapAtEnd + newText, isAtEnd: true)
+    }
+
+    private var gapAtEnd: String {
+        text.isEmpty || text.hasSuffix("\n\n") ? "" : text.hasSuffix("\n") ? "\n" : "\n\n"
+    }
+
+    // MARK: Explanations
+
+    func explanations(ofSlide number: Int) -> [Explanation] {
+        exists ? Explanation.all(in: text).filter { $0.slideNumber == number } : []
+    }
+
+    /// Adds an explanation at the end. It doesn't go through the editor, which
+    /// may be hidden and would take the keyboard away from the slides.
+    func addExplanation(_ section: String) {
+        reloadIfChanged()
+        // Pressing the key twice adds it once.
+        guard exists, let new = Explanation.all(in: section).first,
+              !explanations(ofSlide: new.slideNumber).contains(where: { $0.text == new.text }) else { return }
+        text += gapAtEnd + section
+        save()
+    }
+
+    func remove(_ explanation: Explanation) {
+        guard let range = text.range(of: explanation.section) else { return }
+        let hasLineBreak = text[range.upperBound...].hasPrefix("\n")
+        text.removeSubrange(range.lowerBound..<text.index(range.upperBound, offsetBy: hasLineBreak ? 1 : 0))
+        save()
     }
 
     /// Puts a link to the slide being read at the cursor.
