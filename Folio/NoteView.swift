@@ -14,14 +14,16 @@ struct NoteView: View {
                     MarkdownEditor(note: note, onOpenLink: openLink)
                 }
             } else {
-                ContentUnavailableView {
-                    Label("No note yet", systemImage: "square.and.pencil")
-                } description: {
-                    if let url = note.url { Text("Starting one creates “\(url.lastPathComponent)” next to the PDF.") }
-                } actions: {
+                VStack(spacing: 8) {
+                    if let url = note.url {
+                        Text("Starting a note creates “\(url.lastPathComponent)” next to the PDF.")
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
                     Button("Start a Note") { note.start() }
                         .disabled(note.url == nil)
                 }
+                .padding()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

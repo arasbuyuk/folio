@@ -96,7 +96,9 @@ private struct SubfolderRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
                 .onTapGesture { withAnimation { isExpanded.toggle() } }
+                // On the label only: on the whole group, it would also stop
+                // the PDFs inside from being chosen.
+                .selectionDisabled()
         }
-        .selectionDisabled()
     }
 }

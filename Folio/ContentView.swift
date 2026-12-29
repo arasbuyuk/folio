@@ -25,7 +25,7 @@ struct ContentView: View {
                     .layoutPriority(1)
                 if isNoteShown {
                     NoteView(note: note, reader: reader)
-                        .frame(minHeight: 120, idealHeight: 220)
+                        .frame(minHeight: 160, idealHeight: 220)
                 }
             }
         }

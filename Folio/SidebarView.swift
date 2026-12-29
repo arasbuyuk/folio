@@ -10,11 +10,13 @@ struct SidebarView: View {
     @AppStorage("sidebarTab") private var tab = Tab.slides
 
     var body: some View {
-        Group {
-            switch tab {
-            case .slides:
-                ThumbnailsView(pdfView: reader.pdfView)
-            case .folder:
+        ZStack {
+            // Hidden rather than removed: a new thumbnail list would start at
+            // the top instead of at the current slide.
+            ThumbnailsView(pdfView: reader.pdfView)
+                .opacity(tab == .slides ? 1 : 0)
+                .allowsHitTesting(tab == .slides)
+            if tab == .folder {
                 FolderView(folder: folder, openPath: reader.document?.documentURL?.path) { reader.open($0) }
             }
         }
