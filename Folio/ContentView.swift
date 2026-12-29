@@ -22,6 +22,7 @@ struct ContentView: View {
     @AppStorage("showsTrayBelowExplanation") private var isTrayOpen = true
     @AppStorage("showsNotes") private var isNoteShown = false
     @State private var keys = KeyListener()
+    @State private var dividers = DividerGrip()
     /// What is typed in the dialog that asks for slide numbers.
     @State private var slideNumbers = ""
     /// What is typed in the dialog that renames a PDF or folder.
@@ -183,6 +184,7 @@ struct ContentView: View {
         }
         .onAppear {
             keys.start(for: reader.pdfView, onKey: handle)
+            dividers.start(for: reader.pdfView)
         }
         .alert("Something went wrong", isPresented: hasError) {
             Button("OK") {}

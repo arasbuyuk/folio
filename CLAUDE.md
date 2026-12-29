@@ -41,6 +41,7 @@ Window
 - `FolioApp.swift`: launch, the main and the help window, menu commands
 - `ContentView.swift`: window layout, toolbar, keys, dialogs, drag and drop
 - `KeyListener.swift`: single keys (S, H, X, E, 1-3, arrows, Space, Escape)
+- `DividerGrip.swift`: a wider area for dragging the lines between panels
 - `Updater.swift`: swaps in a newer Folio that `install.sh` left on this Mac
 - `HelpTopics.swift`, `HelpView.swift`: the help window and its text
 - `SidebarView.swift`: left column, switches between the views below
@@ -83,6 +84,9 @@ because everything in there is copied into the app.
   instead of copying that state into SwiftUI.
 - **Single keys use a local key event monitor, not menu shortcuts**,
   so they can be ignored while a text field has focus.
+- **Clicks near a panel's line are moved onto it** (`DividerGrip`), because
+  SwiftUI owns the split views and can't widen their grab area. The dragging
+  itself stays macOS's own.
 - **The tray saves paths and page numbers, never images**, so thumbnails follow
   highlights and moved PDFs. It spans several PDFs. Duplicates are detected by
   file path, page and snipped area.

@@ -46,6 +46,7 @@ struct HelpTopic: Identifiable {
             Item("Go to a slide", "Type a slide number. Folio counts the pages of the PDF, so it can differ from a number printed on the slide.", keys: "⌥⌘G"),
             Item("Back and Forward", "After a jump, go back to where you were.", keys: "⌘[  ⌘]"),
             Item("Zoom", "Pinch on the trackpad, or use the buttons at the top. ⌘0 fits the slide to the width of the window.", keys: "⌘+  ⌘−  ⌘0"),
+            Item("Resize the panels", "Drag the line between two panels. You can grab it a little beside the line, where the pointer turns into two arrows."),
             Item("Find in this lecture", "Type in the search field at the top. ⌘G goes to the next match and ⇧⌘G to the one before.", keys: "⌘F"),
             Item("Open a recent lecture", "**File > Open Recent** lists them. Folio opens every lecture at the slide where you stopped."),
         ]),

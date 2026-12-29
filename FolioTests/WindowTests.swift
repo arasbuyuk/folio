@@ -50,6 +50,55 @@ struct WindowTests {
         return view.subviews.lazy.compactMap { find(type, in: $0, where: matches) }.first
     }
 
+    /// Drags from one place to another, both in the window's coordinates.
+    private func drag(from start: CGPoint, to end: CGPoint) async {
+        for (type, point) in [(NSEvent.EventType.leftMouseDown, start), (.leftMouseDragged, end), (.leftMouseDragged, end), (.leftMouseUp, end)] {
+            NSApp.postEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                               windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!, atStart: false)
+        }
+        while let next = NSApp.nextEvent(matching: .any, until: .now + 0.05, inMode: .default, dequeue: true) { NSApp.sendEvent(next) }
+        try? await Task.sleep(for: .milliseconds(200))
+    }
+
+    private var splits: [NSSplitView] {
+        func all(in view: NSView) -> [NSSplitView] { ((view as? NSSplitView).map { [$0] } ?? []) + view.subviews.flatMap(all) }
+        return all(in: window.contentView!)
+    }
+
+    /// Grabs each line between two panels a few points away from it.
+    @Test func draggingBesideTheDividers() async throws {
+        defer {
+            window.close()
+            pasteboard.releaseGlobally()
+        }
+        reader.open(pdf)
+        practice.start(note: nil)
+        try await Task.sleep(for: .milliseconds(1000))
+        // The right column, the left column, and the panel below the slides.
+        try #require(splits.map(\.isVertical) == [true, true, false])
+        let right = splits[0].arrangedSubviews[1], left = splits[1].arrangedSubviews[0], bottom = splits[2].arrangedSubviews[1]
+        func frame(_ view: NSView) -> CGRect { view.convert(view.bounds, to: nil) }
+
+        for offset in [-6.0, 6] {
+            var before = frame(left)
+            await drag(from: CGPoint(x: before.maxX + offset, y: 300), to: CGPoint(x: before.maxX + 40, y: 300))
+            #expect(abs(frame(left).maxX - before.maxX - 40) < 3, "left \(offset)")
+
+            before = frame(right)
+            await drag(from: CGPoint(x: before.minX + offset, y: 300), to: CGPoint(x: before.minX - 40, y: 300))
+            #expect(abs(frame(right).minX - before.minX + 40) < 3, "right \(offset)")
+
+            before = frame(bottom)
+            await drag(from: CGPoint(x: 600, y: before.maxY + offset), to: CGPoint(x: 600, y: before.maxY - 30))
+            #expect(abs(frame(bottom).maxY - before.maxY + 30) < 3, "bottom \(offset)")
+        }
+        // Further away, clicks belong to the panels.
+        #expect(DividerGrip.divider(at: CGPoint(x: frame(left).maxX + 9, y: 300), in: window) == nil)
+        // The line above the bottom panel ends at the left column.
+        #expect(DividerGrip.divider(at: CGPoint(x: 60, y: frame(bottom).maxY), in: window) == nil)
+        #expect(DividerGrip.divider(at: CGPoint(x: 600, y: frame(bottom).maxY), in: window)?.isVertical == false)
+    }
+
     /// Fills in the rename dialog and presses its button.
     @Test func renamingTheOpenPDF() async throws {
         defer {
