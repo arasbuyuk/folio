@@ -5,13 +5,14 @@ struct ContentView: View {
     /// `@Bindable` lets controls such as the search field write to the model.
     @Bindable var reader: ReaderModel
     let tray: TrayModel
+    let folder: FolderModel
     @State private var isTrayShown = true
     @State private var keys = KeyListener()
 
     var body: some View {
         NavigationSplitView {
-            ThumbnailsView(pdfView: reader.pdfView)
-                .navigationSplitViewColumnWidth(min: 150, ideal: 190, max: 280)
+            SidebarView(reader: reader, folder: folder)
+                .navigationSplitViewColumnWidth(min: 170, ideal: 210, max: 400)
         } detail: {
             PDFReaderView(pdfView: reader.pdfView)
                 .overlay {
@@ -37,6 +38,10 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .PDFViewPageChanged, object: reader.pdfView)) { _ in
             reader.pageDidChange()
+        }
+        // Files may have changed in Finder while another app was in front.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            folder.refresh()
         }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first(where: { $0.pathExtension.lowercased() == "pdf" }) else { return false }

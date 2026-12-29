@@ -5,6 +5,7 @@ struct FolioApp: App {
     // `@State` keeps one model alive for as long as the app runs.
     @State private var reader = ReaderModel()
     @State private var tray = TrayModel()
+    @State private var folder = FolderModel()
 
     init() {
         SlideExporter.removeOldExports()
@@ -13,12 +14,14 @@ struct FolioApp: App {
     var body: some Scene {
         // `Window` (not `WindowGroup`) means there is exactly one window.
         Window("Folio", id: "main") {
-            ContentView(reader: reader, tray: tray)
+            ContentView(reader: reader, tray: tray, folder: folder)
         }
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Open…") { reader.showOpenPanel() }
                     .keyboardShortcut("o")
+                Button("Choose Lectures Folder…") { folder.showChoosePanel() }
+                    .keyboardShortcut("o", modifiers: [.command, .shift])
             }
             CommandGroup(after: .pasteboard) {
                 Button("Copy All Slides") { tray.copyAll() }
