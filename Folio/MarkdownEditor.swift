@@ -13,6 +13,7 @@ struct MarkdownEditor: NSViewRepresentable {
         let scrollView = NSTextView.scrollableTextView()
         let textView = scrollView.documentView as! NSTextView
         textView.delegate = context.coordinator
+        context.coordinator.watchUndo(in: textView)
         textView.isRichText = false
         textView.allowsUndo = true
         textView.font = Coordinator.font
@@ -47,6 +48,7 @@ struct MarkdownEditor: NSViewRepresentable {
     final class Coordinator: NSObject, NSTextViewDelegate {
         static let font = NSFont.systemFont(ofSize: 14)
         let undoManager = UndoManager()
+        private weak var textView: NSTextView?
         private let note: NoteModel
         private let onOpenLink: (String) -> Void
 
@@ -56,6 +58,22 @@ struct MarkdownEditor: NSViewRepresentable {
         }
 
         func undoManager(for view: NSTextView) -> UndoManager? { undoManager }
+
+        /// Undo and redo don't always report a text change, which would leave
+        /// the undone text in the saved note. So listen for them as well.
+        func watchUndo(in textView: NSTextView) {
+            self.textView = textView
+            for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+                NotificationCenter.default.addObserver(
+                    self, selector: #selector(didUndoOrRedo), name: name, object: undoManager)
+            }
+        }
+
+        @objc private func didUndoOrRedo() {
+            guard let textView else { return }
+            note.text = textView.string
+            styleLinks(in: textView)
+        }
 
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
