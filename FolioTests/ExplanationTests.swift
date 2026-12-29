@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 import Testing
 
 struct ExplanationTests {
@@ -35,6 +35,44 @@ struct ExplanationTests {
         // Text of your own under a new heading isn't part of it.
         later.text += "\n## My heading\nMine too"
         #expect(later.explanations(ofSlide: 4).map(\.text) == ["More"])
+    }
+
+    @Test func removesOnlyTheChosenOne() throws {
+        let folder = try TestFolder()
+        let pdf = folder.makePDF("Lecture 03.pdf")
+        let note = NoteModel()
+        note.show(for: pdf)
+        note.start()
+        // The second starts like the first, and its code block isn't closed.
+        for answer in ["Short and more", "Short", "```\nx = 1"] {
+            note.addExplanation(Explanation.markdown(answer, slideNumber: 2, pdf: pdf, pdfs: [pdf], noteFolder: folder.url))
+        }
+        note.text += "\n## Mine\nKeep this\n"
+        note.remove(note.explanations(ofSlide: 2)[1])
+        #expect(note.explanations(ofSlide: 2).map(\.text) == ["Short and more", "```\nx = 1\n```"])
+        note.remove(note.explanations(ofSlide: 2)[1])
+        let text = try String(contentsOf: #require(note.url), encoding: .utf8)
+        #expect(text.hasSuffix("Short and more\n\n## Mine\nKeep this\n"))
+    }
+
+    /// "Edit in Note" selects the explanation and lets you type at once.
+    @Test func takesTheKeyboardForEditing() async throws {
+        let folder = try TestFolder()
+        let note = NoteModel()
+        note.show(for: folder.makePDF("Lecture 03.pdf"))
+        note.start()
+        let window = NSWindow(contentRect: CGRect(x: -5000, y: -5000, width: 300, height: 300),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = NSHostingView(rootView: MarkdownEditor(note: note, onOpenLink: { _ in }))
+        window.orderBack(nil)
+        try await Task.sleep(for: .milliseconds(300))
+        note.isEditingFoundText = true
+        note.pendingSearch = "# Lecture 03"
+        try await Task.sleep(for: .milliseconds(300))
+        let textView = try #require(window.firstResponder as? NSTextView)
+        #expect(textView.selectedRange().length == 12)
     }
 
     @Test func showsMarkdownSimply() {

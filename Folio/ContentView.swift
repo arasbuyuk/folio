@@ -154,6 +154,10 @@ struct ContentView: View {
         } message: { prompt in
             Text(prompt == .goTo ? "Type a slide number." : "Type slide numbers, such as 12-18, 20.")
         }
+        // The notes panel shows these messages, so it must not stay hidden.
+        .onChange(of: note.hasConflict || note.errorMessage != nil) { _, needsPanel in
+            if needsPanel { isNoteShown = true }
+        }
         .onChange(of: note.pasting) { _, pasting in
             guard pasting != nil else { return }
             if note.exists {
@@ -268,7 +272,8 @@ struct ContentView: View {
 
     private func edit(_ explanation: Explanation) {
         isNoteShown = true
-        note.pendingSearch = explanation.section.components(separatedBy: "\n")[0]
+        note.isEditingFoundText = true
+        note.pendingSearch = note.text.components(separatedBy: "\n")[explanation.lines.lowerBound]
     }
 
     private func openLink(_ address: String) {

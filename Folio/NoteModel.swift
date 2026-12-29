@@ -29,6 +29,8 @@ final class NoteModel {
     var pasting: Paste?
     /// Text the editor should select and scroll to, after a search.
     var pendingSearch: String?
+    /// Whether the keyboard should go to the found text, to edit it.
+    var isEditingFoundText = false
 
     /// The file's contents when Folio last read or wrote it.
     private var savedText = ""
@@ -43,6 +45,7 @@ final class NoteModel {
         hasConflict = false
         pendingInsertion = nil
         pendingSearch = nil
+        isEditingFoundText = false
         readFile()
         findEarlierNote(formerPaths)
     }
@@ -136,9 +139,11 @@ final class NoteModel {
     }
 
     func remove(_ explanation: Explanation) {
-        guard let range = text.range(of: explanation.section) else { return }
-        let hasLineBreak = text[range.upperBound...].hasPrefix("\n")
-        text.removeSubrange(range.lowerBound..<text.index(range.upperBound, offsetBy: hasLineBreak ? 1 : 0))
+        // Find it by its place, because another one may start with the same words.
+        guard explanations(ofSlide: explanation.slideNumber).contains(explanation) else { return }
+        var lines = text.components(separatedBy: "\n")
+        lines.removeSubrange(explanation.lines)
+        text = lines.joined(separator: "\n")
         save()
     }
 

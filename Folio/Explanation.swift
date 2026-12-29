@@ -11,8 +11,8 @@ import Foundation
 struct Explanation: Equatable {
     let slideNumber: Int
     let text: String
-    /// The whole section as it stands in the note, for removing it.
-    let section: String
+    /// Where the section is in the note, counted in lines.
+    let lines: Range<Int>
 
     private static let headingStart = "## Explanation of ["
 
@@ -20,18 +20,28 @@ struct Explanation: Equatable {
     static func markdown(_ answer: String, slideNumber: Int, pdf: URL, pdfs: [URL], noteFolder: URL) -> String {
         let link = SlideLink.markdown(pdf: pdf, slideNumber: slideNumber, noteFolder: noteFolder)
         let text = ClaudeAnswer.prepared(answer, pdfs: pdfs, noteFolder: noteFolder)
-        return "## Explanation of \(link)\n\n\(withSmallerHeadings(text))\n"
+        return "## Explanation of \(link)\n\n\(tidied(text))\n"
+    }
+
+    /// Text that is safe inside a section: no heading may end it early, and an
+    /// unfinished ``` block must not swallow the rest of the note.
+    static func tidied(_ text: String) -> String {
+        let text = withSmallerHeadings(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        var isCodeOpen = false
+        for line in text.components(separatedBy: "\n") where isFence(line) { isCodeOpen.toggle() }
+        return isCodeOpen ? text + "\n```" : text
     }
 
     static func all(in note: String) -> [Explanation] {
         var result: [Explanation] = []
         var number: Int?
         var section: [String] = []
+        var lineNumber = 0
 
         func finish() {
             if let number {
                 let text = section.dropFirst().joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-                result.append(Explanation(slideNumber: number, text: text, section: section.joined(separator: "\n")))
+                result.append(Explanation(slideNumber: number, text: text, lines: lineNumber - section.count..<lineNumber))
             }
             number = nil
             section = []
@@ -47,6 +57,7 @@ struct Explanation: Equatable {
                 }
             }
             if number != nil { section.append(line) }
+            lineNumber += 1
         }
         finish()
         return result
@@ -78,9 +89,12 @@ struct Explanation: Equatable {
     private static func forEachLine(in text: String, _ body: (String, Bool) -> Void) {
         var isCode = false
         for line in text.components(separatedBy: "\n") {
-            let isFence = line.trimmingCharacters(in: .whitespaces).hasPrefix("```")
-            body(line, isCode || isFence)
-            if isFence { isCode.toggle() }
+            body(line, isCode || isFence(line))
+            if isFence(line) { isCode.toggle() }
         }
+    }
+
+    private static func isFence(_ line: String) -> Bool {
+        line.trimmingCharacters(in: .whitespaces).hasPrefix("```")
     }
 }

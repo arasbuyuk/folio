@@ -37,6 +37,8 @@ struct MarkdownEditor: NSViewRepresentable {
             Task {
                 guard note.pendingSearch == line else { return }
                 note.pendingSearch = nil
+                if note.isEditingFoundText { textView.window?.makeFirstResponder(textView) }
+                note.isEditingFoundText = false
                 let range = (textView.string as NSString).range(of: line)
                 guard range.location != NSNotFound else { return }
                 textView.setSelectedRange(range)
