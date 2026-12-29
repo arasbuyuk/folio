@@ -18,12 +18,15 @@ Briefly explain important decisions to the owner.
 
 Open `Folio.xcodeproj` in Xcode and press Cmd+R, or:
 
-    xcodebuild -project Folio.xcodeproj -scheme Folio -derivedDataPath build build
-    open build/Build/Products/Debug/Folio.app
+    xcodebuild -project Folio.xcodeproj -scheme Folio -derivedDataPath build.noindex build
+    open build.noindex/Build/Products/Debug/Folio.app
 
 Run the tests with Cmd+U, or:
 
-    xcodebuild -project Folio.xcodeproj -scheme Folio -derivedDataPath build test
+    xcodebuild -project Folio.xcodeproj -scheme Folio -derivedDataPath build.noindex test
+
+Keep build output in `build.noindex`: macOS search skips folders with that
+ending, so only the installed Folio shows up there.
 
 `./scripts/install.sh` builds Folio and puts it in the Applications folder.
 

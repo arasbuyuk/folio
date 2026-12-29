@@ -12,13 +12,15 @@ if pgrep -x Folio > /dev/null; then
     exit 1
 fi
 
+# macOS search skips folders ending in ".noindex", so only the installed app
+# shows up there.
 echo "Building Folio…"
 xcodebuild -project Folio.xcodeproj -scheme Folio -configuration Release \
-    -derivedDataPath build -quiet build
+    -derivedDataPath build.noindex -quiet build
 
 # Copy next to the old version first, so a failed copy leaves that one working.
 app=/Applications/Folio.app
-ditto build/Build/Products/Release/Folio.app "$app.new"
+ditto build.noindex/Build/Products/Release/Folio.app "$app.new"
 rm -rf "$app"
 mv "$app.new" "$app"
 echo "Installed $app"
