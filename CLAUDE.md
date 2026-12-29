@@ -12,6 +12,7 @@ Briefly explain important decisions to the owner.
   person made. Everything else treats PDFs as read-only.
 - Folio must work fully without notes. Never create a `.md` file unless the
   person starts a note. (`Prompts.md` is made only by saving in the prompts window.)
+- When a feature is added or changed, update its entry in `HelpTopics.swift`.
 - Anything that saves a file needs a test. Run the tests before committing.
 
 ## Build and run
@@ -37,10 +38,11 @@ synchronized folder), so adding a Swift file needs no project change.
 ## Structure
 
 Window
-- `FolioApp.swift`: launch, the single window, menu commands
+- `FolioApp.swift`: launch, the main and the help window, menu commands
 - `ContentView.swift`: window layout, toolbar, keys, dialogs, drag and drop
 - `KeyListener.swift`: single keys (S, H, X, E, 1-3, arrows, Space, Escape)
 - `Updater.swift`: swaps in a newer Folio that `install.sh` left on this Mac
+- `HelpTopics.swift`, `HelpView.swift`: the help window and its text
 - `SidebarView.swift`: left column, switches between the views below
 
 Reading

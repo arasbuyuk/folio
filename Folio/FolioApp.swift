@@ -24,7 +24,7 @@ struct FolioApp: App {
     }
 
     var body: some Scene {
-        // `Window` (not `WindowGroup`) means there is exactly one window.
+        // `Window` (not `WindowGroup`) means it can't be opened twice.
         Window("Folio", id: "main") {
             ContentView(reader: reader, tray: tray, folder: folder, note: note, index: index, prompts: prompts, practice: practice,
                         updater: .forInstalledApp)
@@ -100,6 +100,7 @@ struct FolioApp: App {
                 Button("Find Previous") { reader.showPreviousMatch() }
                     .keyboardShortcut("g", modifiers: [.command, .shift])
             }
+            CommandGroup(replacing: .help) { HelpButton() }
             CommandGroup(before: .sidebar) {
                 Button("Zoom In") { reader.zoomIn() }
                     .keyboardShortcut("+")
@@ -113,5 +114,10 @@ struct FolioApp: App {
                 Divider()
             }
         }
+
+        Window("Folio Help", id: "help") { HelpView() }
+            .defaultSize(width: 820, height: 620)
+            // PDFs from Finder belong in the main window.
+            .handlesExternalEvents(matching: [])
     }
 }
