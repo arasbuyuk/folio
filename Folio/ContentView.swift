@@ -4,6 +4,9 @@ import SwiftUI
 struct ContentView: View {
     /// `@Bindable` lets controls such as the search field write to the model.
     @Bindable var reader: ReaderModel
+    let tray: TrayModel
+    @State private var isTrayShown = true
+    @State private var slideKey = SlideKeyListener()
 
     var body: some View {
         NavigationSplitView {
@@ -14,6 +17,10 @@ struct ContentView: View {
                 .overlay {
                     if reader.document == nil { emptyState }
                 }
+        }
+        .inspector(isPresented: $isTrayShown) {
+            TrayView(tray: tray)
+                .inspectorColumnWidth(min: 170, ideal: 210, max: 320)
         }
         .navigationTitle(reader.title)
         .navigationSubtitle(subtitle)
@@ -36,12 +43,24 @@ struct ContentView: View {
             reader.open(url)
             return true
         }
+        .onAppear { slideKey.start(for: reader.pdfView, action: addCurrentSlide) }
         .alert("Something went wrong", isPresented: hasError) {
             Button("OK") {}
         } message: {
             Text(reader.errorMessage ?? "")
         }
         .frame(minWidth: 900, minHeight: 560)
+    }
+
+    private func addCurrentSlide() {
+        guard let slide = reader.currentSlide else { return }
+        tray.add(slide)
+        isTrayShown = true
+    }
+
+    private var isCurrentSlideInTray: Bool {
+        guard let id = reader.currentSlideID else { return false }
+        return tray.contains(id)
     }
 
     private var emptyState: some View {
@@ -69,6 +88,17 @@ struct ContentView: View {
         ToolbarItemGroup {
             Button("Zoom Out", systemImage: "minus.magnifyingglass") { reader.zoomOut() }
             Button("Zoom In", systemImage: "plus.magnifyingglass") { reader.zoomIn() }
+        }
+        ToolbarItemGroup {
+            Button(action: addCurrentSlide) {
+                Label(isCurrentSlideInTray ? "In Tray" : "Add Slide",
+                      systemImage: isCurrentSlideInTray ? "checkmark" : "plus")
+                    .labelStyle(.titleAndIcon)
+            }
+            .disabled(reader.document == nil || isCurrentSlideInTray)
+            .help("Add the current slide to the tray (S)")
+
+            Button("Show or Hide Tray", systemImage: "sidebar.trailing") { isTrayShown.toggle() }
         }
     }
 }

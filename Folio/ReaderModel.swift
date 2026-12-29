@@ -80,6 +80,16 @@ final class ReaderModel {
         }
     }
 
+    /// The slide on screen, ready to go into the tray.
+    var currentSlide: Slide? {
+        document.flatMap { Slide(document: $0, pageIndex: pageIndex) }
+    }
+
+    /// Same id as `currentSlide`, without drawing a thumbnail.
+    var currentSlideID: Slide.ID? {
+        document.map { Slide.id(document: $0, pageIndex: pageIndex) }
+    }
+
     private var savedLastPages: [String: Int] {
         UserDefaults.standard.dictionary(forKey: Self.lastPagesKey) as? [String: Int] ?? [:]
     }

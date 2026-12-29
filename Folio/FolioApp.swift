@@ -4,11 +4,12 @@ import SwiftUI
 struct FolioApp: App {
     // `@State` keeps one model alive for as long as the app runs.
     @State private var reader = ReaderModel()
+    @State private var tray = TrayModel()
 
     var body: some Scene {
         // `Window` (not `WindowGroup`) means there is exactly one window.
         Window("Folio", id: "main") {
-            ContentView(reader: reader)
+            ContentView(reader: reader, tray: tray)
         }
         .commands {
             CommandGroup(replacing: .newItem) {
