@@ -4,10 +4,15 @@ import PDFKit
 /// A temporary folder for one test, removed when the test ends.
 final class TestFolder {
     let url: URL
+    /// Settings that belong to this test only.
+    let defaults: UserDefaults
 
     init() throws {
         url = FileManager.default.temporaryDirectory.appending(path: "FolioTests-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        // A path as the name keeps the settings file in this folder, and out of
+        // ~/Library/Preferences.
+        defaults = UserDefaults(suiteName: url.appending(path: "Settings").path)!
     }
 
     deinit { try? FileManager.default.removeItem(at: url) }

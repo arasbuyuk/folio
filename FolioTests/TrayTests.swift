@@ -3,7 +3,7 @@ import Testing
 
 struct TrayTests {
     let folder: TestFolder
-    let defaults = UserDefaults(suiteName: "FolioTests-\(UUID().uuidString)")!
+    var defaults: UserDefaults { folder.defaults }
 
     init() throws { folder = try TestFolder() }
 

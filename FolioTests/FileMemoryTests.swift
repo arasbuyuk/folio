@@ -2,17 +2,9 @@ import Foundation
 import Testing
 
 struct FileMemoryTests {
-    /// Settings that belong to one test only.
-    private func makeDefaults() -> UserDefaults {
-        let name = "FolioTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
-        defaults.removePersistentDomain(forName: name)
-        return defaults
-    }
-
     @Test func followsARenamedPDF() throws {
         let folder = try TestFolder()
-        let defaults = makeDefaults()
+        let defaults = folder.defaults
         let old = folder.makePDF("Lecture 03.pdf")
         let memory = FileMemory(defaults: defaults)
         memory.didOpen(old)
@@ -34,7 +26,7 @@ struct FileMemoryTests {
     @Test func aCopyIsNotARename() throws {
         let folder = try TestFolder()
         let original = folder.makePDF("A.pdf")
-        let memory = FileMemory(defaults: makeDefaults())
+        let memory = FileMemory(defaults: folder.defaults)
         memory.didOpen(original)
         let copy = folder.url.appending(path: "B.pdf")
         try FileManager.default.copyItem(at: original, to: copy)
@@ -45,7 +37,7 @@ struct FileMemoryTests {
 
     @Test func readsPagesFromOlderVersions() throws {
         let folder = try TestFolder()
-        let defaults = makeDefaults()
+        let defaults = folder.defaults
         let pdf = folder.makePDF("A.pdf")
         defaults.set([pdf.path: 4], forKey: "lastPages")
         let memory = FileMemory(defaults: defaults)

@@ -8,8 +8,7 @@ struct ReaderTests {
 
     init() throws {
         folder = try TestFolder()
-        let defaults = UserDefaults(suiteName: "FolioTests-\(UUID().uuidString)")!
-        reader = ReaderModel(memory: FileMemory(defaults: defaults))
+        reader = ReaderModel(memory: FileMemory(defaults: folder.defaults))
         // Tall and narrow, so that several slides are visible at once.
         window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 500, height: 900), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

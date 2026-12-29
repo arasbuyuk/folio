@@ -14,7 +14,7 @@ struct WindowTests {
         pdf = folder.makePDF("Lecture 03.pdf", slides: 8)
         try Data("Q: One?\nA: Yes ([slide 6](Lecture%2003.pdf#page=6))\n".utf8)
             .write(to: folder.url.appending(path: "Lecture 03.md"))
-        let defaults = UserDefaults(suiteName: "FolioTests-\(UUID().uuidString)")!
+        let defaults = folder.defaults
         let memory = FileMemory(defaults: defaults)
         reader = ReaderModel(memory: memory)
         tray = TrayModel(memory: memory, defaults: defaults)
