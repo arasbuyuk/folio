@@ -2,6 +2,11 @@ import PDFKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// The two questions Folio asks about slide numbers.
+enum SlidePrompt {
+    case goTo, addToTray
+}
+
 /// Everything about the PDF being read.
 ///
 /// `@Observable` makes SwiftUI redraw any view that reads a property here
@@ -12,6 +17,10 @@ final class ReaderModel {
     /// Position in the PDF, counted from 0. Shown to people as `pageIndex + 1`.
     private(set) var pageIndex = 0
     var errorMessage: String?
+    /// Goes up whenever highlights are written to the file.
+    private(set) var saveCount = 0
+    /// The small dialog that asks for slide numbers, if it is open.
+    var slidePrompt: SlidePrompt?
 
     var searchText = ""
     var isSearching = false
@@ -34,18 +43,16 @@ final class ReaderModel {
     /// The slide last jumped to. See `updatePageIndex`.
     private var jumpTarget: PDFPage?
 
-    /// The path the open PDF had before it was renamed or moved, if Folio
-    /// noticed that just now.
-    private(set) var previousPath: String?
-
     init(memory: FileMemory) {
         self.memory = memory
-        pdfView = ReaderPDFView()
+        let view = ReaderPDFView()
+        pdfView = view
         pdfView.displayMode = .singlePageContinuous
         pdfView.autoScales = true
         // PDFView claims dropped files but ignores them. Without this, a PDF
         // dropped on the page would never reach ContentView's drop handler.
         pdfView.unregisterDraggedTypes()
+        view.onFollowLink = { [weak self] in self?.rememberPlace() }
     }
 
     /// Opens the PDF that was open last time, if it still exists.
@@ -70,6 +77,11 @@ final class ReaderModel {
     /// Opens a PDF at a given slide, or where it was last left. If the PDF is
     /// already open, this only moves to the slide.
     func open(_ url: URL, slideNumber: Int? = nil) {
+        rememberPlace()
+        show(url, slideNumber: slideNumber)
+    }
+
+    private func show(_ url: URL, slideNumber: Int?) {
         if let slideNumber, url.path == document?.documentURL?.path {
             showSlide(at: slideNumber - 1)
             return
@@ -80,7 +92,7 @@ final class ReaderModel {
             errorMessage = "“\(url.lastPathComponent)” could not be opened as a PDF."
             return
         }
-        previousPath = memory.didOpen(url)
+        memory.didOpen(url)
         // Read this first: showing the document reports page 1 as the current
         // page, which would overwrite the remembered one.
         let startPage = slideNumber.map { $0 - 1 } ?? memory.pageIndex(for: url) ?? 0
@@ -134,13 +146,50 @@ final class ReaderModel {
     }
 
     /// The slide on screen, ready to go into the tray.
-    var currentSlide: Slide? {
-        document.flatMap { Slide(document: $0, pageIndex: pageIndex) }
+    var currentSlide: Slide? { slide(at: pageIndex) }
+
+    func slide(at index: Int) -> Slide? {
+        (document?.documentURL?.path).map { Slide(path: $0, pageIndex: index) }
     }
 
-    /// Same id as `currentSlide`, without drawing a thumbnail.
-    var currentSlideID: Slide.ID? {
-        document.map { Slide.id(document: $0, pageIndex: pageIndex) }
+    // MARK: Back and forward
+
+    private struct Place: Equatable {
+        let url: URL
+        let pageIndex: Int
+    }
+
+    /// Where you were before each jump, newest last. Turning pages is not a jump.
+    private var backPlaces: [Place] = []
+    private var forwardPlaces: [Place] = []
+
+    var canGoBack: Bool { !backPlaces.isEmpty }
+    var canGoForward: Bool { !forwardPlaces.isEmpty }
+
+    private var currentPlace: Place? {
+        document?.documentURL.map { Place(url: $0, pageIndex: pageIndex) }
+    }
+
+    private func rememberPlace() {
+        guard let currentPlace, backPlaces.last != currentPlace else { return }
+        backPlaces.append(currentPlace)
+        forwardPlaces = []
+    }
+
+    func goBack() { travel(from: &backPlaces, to: &forwardPlaces) }
+    func goForward() { travel(from: &forwardPlaces, to: &backPlaces) }
+
+    private func travel(from places: inout [Place], to otherPlaces: inout [Place]) {
+        guard let place = places.popLast(), let start = currentPlace else { return }
+        otherPlaces.append(start)
+        show(place.url, slideNumber: place.pageIndex + 1)
+    }
+
+    /// Jumps to a slide by its number, counted from 1.
+    func goToSlide(_ number: Int) {
+        guard let document, (1...document.pageCount).contains(number) else { return }
+        rememberPlace()
+        showSlide(at: number - 1)
     }
 
     func focusPDF() {
@@ -200,6 +249,7 @@ final class ReaderModel {
             fileDate = Highlighter.modificationDate(of: url)
             hasUnsavedHighlights = false
             memory.didReplaceFile(at: url)
+            saveCount += 1
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -215,6 +265,8 @@ final class ReaderModel {
 
     func search() {
         guard searchText != searchedText else { return }
+        // Typing a word searches several times, but Back should skip all that.
+        if searchedText.isEmpty { rememberPlace() }
         clearMatches()
         searchedText = searchText
         guard let document, !searchText.isEmpty else { return }

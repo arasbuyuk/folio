@@ -3,14 +3,21 @@ import SwiftUI
 @main
 struct FolioApp: App {
     // `@State` keeps one model alive for as long as the app runs.
-    @State private var reader = ReaderModel(memory: FileMemory())
-    @State private var tray = TrayModel()
+    @State private var reader: ReaderModel
+    @State private var tray: TrayModel
     @State private var folder = FolderModel()
     @State private var note = NoteModel()
     @AppStorage("showsNotes") private var isNoteShown = false
 
     init() {
         SlideExporter.removeOldExports()
+        // Both need the same memory of files, so they are made here together.
+        let memory = FileMemory()
+        let reader = ReaderModel(memory: memory)
+        let tray = TrayModel(memory: memory)
+        tray.beforeCopy = { reader.saveHighlights() }
+        _reader = State(initialValue: reader)
+        _tray = State(initialValue: tray)
     }
 
     var body: some Scene {
@@ -35,6 +42,22 @@ struct FolioApp: App {
                 Button("Copy All Slides") { tray.copyAll() }
                     .keyboardShortcut("c", modifiers: [.command, .shift])
                     .disabled(tray.slides.isEmpty)
+                Button("Add Slides to Tray…") { reader.slidePrompt = .addToTray }
+                    .keyboardShortcut("s", modifiers: [.command, .shift])
+                    .disabled(reader.document == nil)
+            }
+            CommandMenu("Go") {
+                Button("Previous Slide") { reader.showPreviousSlide() }
+                Button("Next Slide") { reader.showNextSlide() }
+                Button("Go to Slide…") { reader.slidePrompt = .goTo }
+                    .keyboardShortcut("g", modifiers: [.command, .option])
+                Divider()
+                Button("Back") { reader.goBack() }
+                    .keyboardShortcut("[")
+                    .disabled(!reader.canGoBack)
+                Button("Forward") { reader.goForward() }
+                    .keyboardShortcut("]")
+                    .disabled(!reader.canGoForward)
             }
             CommandGroup(after: .textEditing) {
                 Button("Insert Link to Slide") { note.insertLink(to: reader) }

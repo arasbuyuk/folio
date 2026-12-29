@@ -10,6 +10,8 @@ struct ContentView: View {
     @State private var isTrayShown = true
     @AppStorage("showsNotes") private var isNoteShown = false
     @State private var keys = KeyListener()
+    /// What is typed in the dialog that asks for slide numbers.
+    @State private var slideNumbers = ""
 
     var body: some View {
         NavigationSplitView {
@@ -24,13 +26,13 @@ struct ContentView: View {
                     .frame(minHeight: 200)
                     .layoutPriority(1)
                 if isNoteShown {
-                    NoteView(note: note, reader: reader)
+                    NoteView(note: note, reader: reader, folder: folder)
                         .frame(minHeight: 160, idealHeight: 220)
                 }
             }
         }
         .inspector(isPresented: $isTrayShown) {
-            TrayView(tray: tray)
+            TrayView(tray: tray) { reader.open($0.url, slideNumber: $0.number) }
                 .inspectorColumnWidth(min: 170, ideal: 210, max: 320)
         }
         .navigationTitle(reader.title)
@@ -58,13 +60,18 @@ struct ContentView: View {
         // Files may have changed while another app was in front.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             folder.refresh()
+            tray.refresh()
             note.reloadIfChanged()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
             note.finish()
             reader.saveHighlights()
         }
-        .onChange(of: reader.document?.documentURL) { _, url in note.show(for: url) }
+        // The tray draws slides from the file, so highlights appear once saved.
+        .onChange(of: reader.saveCount) { tray.refresh() }
+        .onChange(of: reader.document?.documentURL) { _, url in 
+            note.show(for: url, formerPaths: url.map(reader.memory.formerPaths) ?? [])
+        }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first(where: { $0.pathExtension.lowercased() == "pdf" }) else { return false }
             reader.open(url)
@@ -82,17 +89,45 @@ struct ContentView: View {
         } message: {
             Text(reader.errorMessage ?? "")
         }
+        .alert(reader.slidePrompt == .goTo ? "Go to Slide" : "Add Slides to Tray",
+               isPresented: isPrompting, presenting: reader.slidePrompt) { prompt in
+            TextField(prompt == .goTo ? "14" : "12-18, 20", text: $slideNumbers)
+            Button(prompt == .goTo ? "Go" : "Add") { finish(prompt) }
+            Button("Cancel", role: .cancel) {}
+        } message: { prompt in
+            Text(prompt == .goTo ? "Type a slide number." : "Type slide numbers, such as 12-18, 20.")
+        }
+        .onChange(of: reader.slidePrompt) { _, prompt in
+            if prompt != nil { slideNumbers = "" }
+        }
         .frame(minWidth: 900, minHeight: 560)
     }
 
     private func addCurrentSlide() {
-        guard let slide = reader.currentSlide else { return }
-        tray.add(slide)
+        guard let document = reader.document, let slide = reader.currentSlide else { return }
+        tray.add([slide], from: document)
         isTrayShown = true
     }
 
+    /// Answers the dialog that asks for slide numbers.
+    private func finish(_ prompt: SlidePrompt) {
+        guard let document = reader.document,
+              let numbers = Slide.numbers(in: slideNumbers, slideCount: document.pageCount)
+        else {
+            reader.errorMessage = "Type slide numbers from 1 to \(reader.document?.pageCount ?? 1), such as 14 or 12-18."
+            return
+        }
+        switch prompt {
+        case .goTo:
+            reader.goToSlide(numbers[0])
+        case .addToTray:
+            tray.add(numbers.compactMap { reader.slide(at: $0 - 1) }, from: document)
+            isTrayShown = true
+        }
+    }
+
     private var isCurrentSlideInTray: Bool {
-        guard let id = reader.currentSlideID else { return false }
+        guard let id = reader.currentSlide?.id else { return false }
         return tray.contains(id)
     }
 
@@ -114,11 +149,24 @@ struct ContentView: View {
         return page + ", match \(reader.matchIndex + 1) of \(reader.matches.count)"
     }
 
+    private var isPrompting: Binding<Bool> {
+        Binding { reader.slidePrompt != nil } set: { isShown in
+            if !isShown { reader.slidePrompt = nil }
+        }
+    }
+
     private var hasError: Binding<Bool> {
         Binding { reader.errorMessage != nil } set: { if !$0 { reader.errorMessage = nil } }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .navigation) {
+            Button("Back", systemImage: "chevron.backward") { reader.goBack() }
+                .disabled(!reader.canGoBack)
+                .help("Back to where you were before the last jump (⌘[)")
+            Button("Forward", systemImage: "chevron.forward") { reader.goForward() }
+                .disabled(!reader.canGoForward)
+        }
         ToolbarItemGroup {
             Button("Zoom Out", systemImage: "minus.magnifyingglass") { reader.zoomOut() }
             Button("Zoom In", systemImage: "plus.magnifyingglass") { reader.zoomIn() }

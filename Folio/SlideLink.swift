@@ -6,11 +6,36 @@ import Foundation
 /// "#page=14" is the usual way to name a page in a PDF link, so these links
 /// also make sense in browsers and other Markdown apps.
 enum SlideLink {
-    static func markdown(pdf: URL, slideNumber: Int) -> String {
+    static func markdown(pdf: URL, slideNumber: Int, noteFolder: URL) -> String {
+        "[slide \(slideNumber)](\(address(of: pdf, noteFolder: noteFolder))#page=\(slideNumber))"
+    }
+
+    /// The PDF's path as seen from the note's folder, such as
+    /// "../Week%202/Lecture%2004.pdf", encoded for use in a link.
+    static func address(of pdf: URL, noteFolder: URL) -> String {
+        let target = pdf.standardizedFileURL.pathComponents
+        let folder = noteFolder.standardizedFileURL.pathComponents
+        let shared = zip(target, folder).prefix { $0 == $1 }.count
+        let path = (Array(repeating: "..", count: folder.count - shared) + target[shared...]).joined(separator: "/")
         // Parentheses would end the Markdown link early, so encode them too.
         let allowed = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "()"))
-        let name = pdf.lastPathComponent.addingPercentEncoding(withAllowedCharacters: allowed) ?? pdf.lastPathComponent
-        return "[slide \(slideNumber)](\(name)#page=\(slideNumber))"
+        return path.addingPercentEncoding(withAllowedCharacters: allowed) ?? path
+    }
+
+    /// The same text with every link to one PDF pointing to another. Pass
+    /// `newNoteFolder` if the note itself moved as well.
+    static func replacingLinks(in text: String, to old: URL, with new: URL,
+                               noteFolder: URL, newNoteFolder: URL? = nil) -> String {
+        var result = text as NSString
+        // From the end, so that earlier positions stay correct.
+        for link in links(in: text).reversed() {
+            guard let target = target(of: link.address, noteFolder: noteFolder),
+                  target.pdf.standardizedFileURL == old.standardizedFileURL else { continue }
+            let fragment = link.address.firstIndex(of: "#").map { link.address[$0...] } ?? ""
+            let position = result.range(of: "(\(link.address))", options: .backwards, range: link.range)
+            result = result.replacingCharacters(in: position, with: "(\(address(of: new, noteFolder: newNoteFolder ?? noteFolder))\(fragment))") as NSString
+        }
+        return result as String
     }
 
     /// Every Markdown link in `text`: where it is, and the address it holds.

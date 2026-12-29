@@ -1,28 +1,31 @@
 import PDFKit
 
-/// One slide in the tray: which PDF, and which page of it.
-struct Slide: Identifiable {
-    /// Kept so the slide can still be drawn after another PDF is opened.
-    let document: PDFDocument
+/// One slide in the tray: which PDF, and which page of it. It holds no image,
+/// so the tray can be saved, and always shows the PDF as it is now.
+nonisolated struct Slide: Identifiable, Codable, Equatable {
+    var path: String
     let pageIndex: Int
-    let thumbnail: NSImage
-
-    init?(document: PDFDocument, pageIndex: Int) {
-        guard let page = document.page(at: pageIndex) else { return nil }
-        self.document = document
-        self.pageIndex = pageIndex
-        thumbnail = page.thumbnail(of: CGSize(width: 400, height: 400), for: .cropBox)
-    }
 
     /// The same page of the same file always has the same id, which is how the
     /// tray recognizes duplicates.
-    var id: String { Self.id(document: document, pageIndex: pageIndex) }
-    static func id(document: PDFDocument, pageIndex: Int) -> String {
-        "\(document.documentURL?.path ?? "")#\(pageIndex)"
-    }
+    var id: String { "\(path)#\(pageIndex)" }
 
+    var url: URL { URL(filePath: path) }
     var number: Int { pageIndex + 1 }
-    var lectureName: String {
-        document.documentURL?.deletingPathExtension().lastPathComponent ?? "Untitled"
+    var lectureName: String { url.deletingPathExtension().lastPathComponent }
+
+    /// The slide numbers in text such as "12-18, 20", in the order written.
+    /// Nil if the text makes no sense or names a slide that doesn't exist.
+    static func numbers(in text: String, slideCount: Int) -> [Int]? {
+        var numbers: [Int] = []
+        for part in text.split(separator: ",") {
+            let ends = part.split(whereSeparator: { "-–—".contains($0) })
+                .map { Int($0.trimmingCharacters(in: .whitespaces)) }
+            guard (1...2).contains(ends.count), let first = ends[0], let last = ends[ends.count - 1],
+                  first >= 1, first <= last, last <= slideCount
+            else { return nil }
+            numbers += first...last
+        }
+        return numbers.isEmpty ? nil : numbers
     }
 }

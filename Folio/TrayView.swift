@@ -2,17 +2,21 @@ import SwiftUI
 
 struct TrayView: View {
     @Bindable var tray: TrayModel
+    let onShow: (Slide) -> Void
 
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: 14) {
-                    ForEach(tray.slides) { slide in
-                        TraySlideView(slide: slide) { tray.remove(slide) }
-                    }
+            List {
+                ForEach(tray.slides) { slide in
+                    TraySlideView(slide: slide, thumbnail: tray.thumbnail(of: slide),
+                                  onShow: { onShow(slide) }, onRemove: { tray.remove(slide) })
+                        .listRowSeparator(.hidden)
+                        .contextMenu { menu(for: slide) }
                 }
-                .padding(12)
+                // Makes the rows draggable.
+                .onMove(perform: tray.move)
             }
+            .scrollContentBackground(.hidden)
             .onChange(of: tray.slides.count) { old, new in
                 if new > old, let last = tray.slides.last {
                     withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
@@ -37,6 +41,19 @@ struct TrayView: View {
         Binding { tray.errorMessage != nil } set: { if !$0 { tray.errorMessage = nil } }
     }
 
+    @ViewBuilder private func menu(for slide: Slide) -> some View {
+        let index = tray.slides.firstIndex(of: slide) ?? 0
+        Button("Show in Lecture") { onShow(slide) }
+        Divider()
+        Button("Move Up") { tray.move(from: [index], to: index - 1) }
+            .disabled(index == 0)
+        // The destination counts positions before the row is taken out.
+        Button("Move Down") { tray.move(from: [index], to: index + 2) }
+            .disabled(index == tray.slides.count - 1)
+        Divider()
+        Button("Remove") { tray.remove(slide) }
+    }
+
     private var footer: some View {
         HStack {
             Button("Clear") { tray.clear() }
@@ -53,13 +70,14 @@ struct TrayView: View {
 
 private struct TraySlideView: View {
     let slide: Slide
+    /// Nil if the PDF can't be read any more.
+    let thumbnail: NSImage?
+    let onShow: () -> Void
     let onRemove: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Image(nsImage: slide.thumbnail)
-                .resizable()
-                .scaledToFit()
+            picture
                 .clipShape(.rect(cornerRadius: 4))
                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(.separator))
                 .overlay(alignment: .topTrailing) {
@@ -72,11 +90,27 @@ private struct TraySlideView: View {
                         .padding(5)
                         .help("Remove from tray")
                 }
-            Text("Slide \(slide.number)").font(.callout)
+            Button("Slide \(slide.number)", action: onShow)
+                .buttonStyle(.link)
+                .font(.callout)
+                .help("Show this slide in its lecture")
             Text(slide.lectureName)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+        }
+        .padding(.vertical, 5)
+    }
+
+    @ViewBuilder private var picture: some View {
+        if let thumbnail {
+            Image(nsImage: thumbnail).resizable().scaledToFit()
+        } else {
+            Label("PDF not found", systemImage: "questionmark.folder")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 80)
+                .background(.quaternary)
         }
     }
 }

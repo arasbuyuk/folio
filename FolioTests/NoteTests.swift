@@ -20,6 +20,30 @@ struct NoteTests {
         #expect(try read(file) == "# Lecture 03\n\nMy words")
     }
 
+    @Test func offersTheNoteOfARenamedPDF() throws {
+        let folder = try TestFolder()
+        let old = folder.url.appending(path: "A.pdf")
+        let oldNote = folder.url.appending(path: "A.md")
+        try Data("[slide 2](A.pdf#page=2)".utf8).write(to: oldNote)
+        let new = folder.makePDF("B.pdf")
+
+        let note = NoteModel()
+        note.show(for: new, formerPaths: [old.path])
+        #expect(!note.exists)
+        #expect(note.earlierNote == oldNote)
+        note.useEarlierNote()
+        #expect(note.exists)
+        #expect(try read(folder.url.appending(path: "B.md")) == "[slide 2](B.pdf#page=2)")
+        #expect(!FileManager.default.fileExists(atPath: oldNote.path))
+
+        // Nothing is offered while another PDF still has the old name.
+        try Data("x".utf8).write(to: oldNote)
+        folder.makePDF("A.pdf")
+        try FileManager.default.removeItem(at: folder.url.appending(path: "B.md"))
+        note.show(for: new, formerPaths: [old.path])
+        #expect(note.earlierNote == nil)
+    }
+
     @Test func asksWhenAnotherAppChangedTheNote() throws {
         let folder = try TestFolder()
         let note = NoteModel()

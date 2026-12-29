@@ -31,6 +31,20 @@ final class FolderModel {
 
     func refresh() { version += 1 }
 
+    /// Every file with one of these extensions in the folder and the folders
+    /// inside it.
+    nonisolated static func files(in root: URL, extensions: Set<String>) -> [URL] {
+        let walker = FileManager.default.enumerator(
+            at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles, .skipsPackageDescendants])
+        return (walker?.compactMap { $0 as? URL } ?? []).filter { extensions.contains($0.pathExtension.lowercased()) }
+    }
+
+    /// A PDF anywhere in the folder, by its file name.
+    func find(_ name: String) -> URL? {
+        guard let root else { return nil }
+        return Self.files(in: root, extensions: ["pdf"]).first { $0.lastPathComponent == name }
+    }
+
     /// The folders and PDFs directly inside `folder`, or nil if it can't be
     /// read, for example because it was moved. Reading one level at a time
     /// keeps large folders fast.

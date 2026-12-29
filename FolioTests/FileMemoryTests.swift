@@ -15,7 +15,7 @@ struct FileMemoryTests {
         let defaults = makeDefaults()
         let old = folder.makePDF("Lecture 03.pdf")
         let memory = FileMemory(defaults: defaults)
-        #expect(memory.didOpen(old) == nil)
+        memory.didOpen(old)
         memory.setPageIndex(3, for: old)
 
         let new = folder.url.appending(path: "Week 3.pdf")
@@ -25,7 +25,9 @@ struct FileMemoryTests {
         let later = FileMemory(defaults: defaults)
         #expect(later.locate(old.path)?.lastPathComponent == "Week 3.pdf")
         #expect(later.recent.map(\.lastPathComponent) == ["Week 3.pdf"])
-        #expect(later.didOpen(later.recent[0]).map { URL(filePath: $0).lastPathComponent } == "Lecture 03.pdf")
+        later.didOpen(later.recent[0])
+        #expect(later.formerPaths(of: later.recent[0]) == [old.path])
+        #expect(later.locate(old.path)?.lastPathComponent == "Week 3.pdf")
         #expect(later.pageIndex(for: later.recent[0]) == 3)
     }
 
@@ -36,7 +38,8 @@ struct FileMemoryTests {
         memory.didOpen(original)
         let copy = folder.url.appending(path: "B.pdf")
         try FileManager.default.copyItem(at: original, to: copy)
-        #expect(memory.didOpen(copy) == nil)
+        memory.didOpen(copy)
+        #expect(memory.formerPaths(of: copy).isEmpty)
         #expect(memory.recent.count == 2)
     }
 

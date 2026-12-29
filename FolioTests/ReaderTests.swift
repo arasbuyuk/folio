@@ -54,6 +54,24 @@ struct ReaderTests {
         reader.open(new)
         await settle()
         #expect(reader.pageIndex == 4)
-        #expect(reader.previousPath == old.path)
+    }
+}
+
+extension ReaderTests {
+    @Test func backReturnsToWhereYouWere() {
+        let a = folder.makePDF("A.pdf", slides: 10), b = folder.makePDF("B.pdf")
+        reader.open(a)
+        reader.showNextSlide()
+        reader.goToSlide(8)
+        reader.open(b, slideNumber: 3)
+        reader.goBack()
+        #expect(reader.title == "A" && reader.pageIndex == 7)
+        reader.goBack()
+        #expect(reader.pageIndex == 1)
+        #expect(!reader.canGoBack)
+        reader.goForward()
+        reader.goForward()
+        #expect(reader.title == "B" && reader.pageIndex == 2)
+        #expect(!reader.canGoForward)
     }
 }

@@ -7,6 +7,7 @@ final class NoteModel {
     /// Where the note is, or would be. Nil when no PDF is open.
     private(set) var url: URL?
     private(set) var exists = false
+    private var pdf: URL?
     /// What the editor shows. Changing it saves shortly afterwards.
     var text = "" {
         didSet { if text != oldValue && text != savedText { saveSoon() } }
@@ -14,6 +15,11 @@ final class NoteModel {
     /// True when another app changed the file while there were unsaved edits.
     var hasConflict = false
     var errorMessage: String?
+
+    /// The note this PDF had before it was renamed or moved. It is offered when
+    /// there is no note under the new name.
+    private(set) var earlierNote: URL?
+    private var earlierPDF: URL?
 
     /// Text the editor should insert at the cursor, such as a slide link.
     var pendingInsertion: String?
@@ -23,13 +29,57 @@ final class NoteModel {
     private var saveTask: Task<Void, Never>?
 
     /// Switches to the note belonging to another PDF, saving the current one.
-    func show(for pdf: URL?) {
+    func show(for pdf: URL?, formerPaths: [String] = []) {
         finish()
-        url = pdf?.deletingPathExtension().appendingPathExtension("md")
+        self.pdf = pdf
+        url = pdf.map(Self.noteURL)
         hasConflict = false
         pendingInsertion = nil
         readFile()
+        findEarlierNote(formerPaths)
     }
+
+    private func findEarlierNote(_ formerPaths: [String]) {
+        let files = FileManager.default
+        earlierPDF = formerPaths.map { URL(filePath: $0) }.first { old in
+            // If another PDF has the old name now, the note is that PDF's.
+            !files.fileExists(atPath: old.path) && files.fileExists(atPath: Self.noteURL(for: old).path)
+        }
+        earlierNote = exists ? nil : earlierPDF.map(Self.noteURL)
+    }
+
+    /// Moves the earlier note to where this PDF is now, and points its links to
+    /// the PDF's new name.
+    func useEarlierNote() {
+        guard let earlierNote, let earlierPDF, let url, let pdf else { return }
+        do {
+            // This fails, and changes nothing, if a note is already there.
+            try FileManager.default.moveItem(at: earlierNote, to: url)
+        } catch {
+            errorMessage = error.localizedDescription
+            return
+        }
+        self.earlierNote = nil
+        readFile()
+        // The note's folder may have changed too, so read its links as they
+        // were in the old folder.
+        text = SlideLink.replacingLinks(in: text, to: earlierPDF, with: pdf,
+                                        noteFolder: earlierNote.deletingLastPathComponent(), newNoteFolder: folder)
+        save()
+    }
+
+    /// Points every link to a PDF that was moved to where it is now.
+    func updateLinks(to old: URL, with new: URL) {
+        guard let folder else { return }
+        text = SlideLink.replacingLinks(in: text, to: old, with: new, noteFolder: folder)
+        save()
+    }
+
+    private static func noteURL(for pdf: URL) -> URL {
+        pdf.deletingPathExtension().appendingPathExtension("md")
+    }
+
+    var folder: URL? { url?.deletingLastPathComponent() }
 
     /// Creates the note file. Never replaces a file that is already there.
     func start() {
@@ -45,8 +95,8 @@ final class NoteModel {
 
     /// Puts a link to the slide being read at the cursor.
     func insertLink(to reader: ReaderModel) {
-        guard exists, let pdf = reader.document?.documentURL else { return }
-        pendingInsertion = SlideLink.markdown(pdf: pdf, slideNumber: reader.pageIndex + 1)
+        guard exists, let folder, let pdf = reader.document?.documentURL else { return }
+        pendingInsertion = SlideLink.markdown(pdf: pdf, slideNumber: reader.pageIndex + 1, noteFolder: folder)
     }
 
     func save() {

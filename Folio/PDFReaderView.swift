@@ -14,6 +14,14 @@ struct PDFReaderView: NSViewRepresentable {
 /// that has focus, so highlights never mix with typing in the search field or
 /// a note.
 final class ReaderPDFView: PDFView {
+    /// Runs just before a link inside the PDF is followed.
+    var onFollowLink: () -> Void = {}
+
+    override func perform(_ action: PDFAction) {
+        onFollowLink()
+        super.perform(action)
+    }
+
     private let highlightHistory = UndoManager()
     override var undoManager: UndoManager? { highlightHistory }
 

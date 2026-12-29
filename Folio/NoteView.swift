@@ -4,6 +4,15 @@ import SwiftUI
 struct NoteView: View {
     @Bindable var note: NoteModel
     let reader: ReaderModel
+    let folder: FolderModel
+    /// A link whose PDF was found under another name or in another folder.
+    @State private var movedLink: MovedLink?
+
+    private struct MovedLink {
+        let old: URL
+        let new: URL
+        let slideNumber: Int?
+    }
 
     var body: some View {
         Group {
@@ -15,7 +24,14 @@ struct NoteView: View {
                 }
             } else {
                 VStack(spacing: 8) {
-                    if let url = note.url {
+                    if let earlier = note.earlierNote {
+                        Text("“\(earlier.lastPathComponent)” is the note from before this PDF was renamed or moved.")
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                        Button("Use That Note") { note.useEarlierNote() }
+                            .buttonStyle(.borderedProminent)
+                            .help("Renames the note to match the PDF")
+                    } else if let url = note.url {
                         Text("Starting a note creates “\(url.lastPathComponent)” next to the PDF.")
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -32,6 +48,16 @@ struct NoteView: View {
             Button("OK") {}
         } message: {
             Text(note.errorMessage ?? "")
+        }
+        .alert("The PDF was moved or renamed", isPresented: isLinkMoved, presenting: movedLink) { link in
+            Button("Update Links") {
+                note.updateLinks(to: link.old, with: link.new)
+                reader.open(link.new, slideNumber: link.slideNumber)
+            }
+            Button("Only Open It") { reader.open(link.new, slideNumber: link.slideNumber) }
+            Button("Cancel", role: .cancel) {}
+        } message: { link in
+            Text("“\(link.old.lastPathComponent)” is now “\(link.new.lastPathComponent)” in “\(link.new.deletingLastPathComponent().lastPathComponent)”. Folio can update every link to it in this note.")
         }
         .alert("The note was changed in another app", isPresented: $note.hasConflict) {
             Button("Keep My Version") { note.keepMyVersion() }
@@ -57,12 +83,22 @@ struct NoteView: View {
     }
 
     private func openLink(_ address: String) {
-        guard let folder = note.url?.deletingLastPathComponent() else { return }
-        if let target = SlideLink.target(of: address, noteFolder: folder) {
-            reader.open(target.pdf, slideNumber: target.slideNumber)
+        guard let noteFolder = note.folder else { return }
+        if let target = SlideLink.target(of: address, noteFolder: noteFolder) {
+            if FileManager.default.fileExists(atPath: target.pdf.path) {
+                reader.open(target.pdf, slideNumber: target.slideNumber)
+            } else if let new = reader.memory.locate(target.pdf.path) ?? folder.find(target.pdf.lastPathComponent) {
+                movedLink = MovedLink(old: target.pdf, new: new, slideNumber: target.slideNumber)
+            } else {
+                note.errorMessage = "“\(target.pdf.lastPathComponent)” could not be found."
+            }
         } else if let url = URL(string: address), ["http", "https"].contains(url.scheme?.lowercased()) {
             NSWorkspace.shared.open(url)
         }
+    }
+
+    private var isLinkMoved: Binding<Bool> {
+        Binding { movedLink != nil } set: { if !$0 { movedLink = nil } }
     }
 
     private var hasError: Binding<Bool> {

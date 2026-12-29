@@ -5,13 +5,13 @@ import UniformTypeIdentifiers
 /// Turns tray slides into PNG files and puts them on the clipboard.
 enum SlideExporter {
     enum ExportError: LocalizedError {
-        case cannotRender(slideNumber: Int)
+        case cannotRender(Slide)
         case clipboard
 
         var errorDescription: String? {
             switch self {
-            case .cannotRender(let number):
-                "Slide \(number) could not be turned into an image."
+            case .cannotRender(let slide):
+                "Slide \(slide.number) of “\(slide.lectureName)” could not be read. Check that the PDF is still there, or remove the slide from the tray."
             case .clipboard:
                 "The images could not be put on the clipboard."
             }
@@ -26,21 +26,24 @@ enum SlideExporter {
 
     /// Writes one PNG per slide, then copies the file URLs, as Finder does when
     /// you copy several files. The files stay on disk: pasting reads them later.
-    static func copy(_ slides: [Slide]) throws {
+    static func copyImages(of slides: [(slide: Slide, page: PDFPage?)], to pasteboard: NSPasteboard = .general) throws {
         // A new folder each time, so an earlier copy is never overwritten.
         let folder = exportsFolder.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
         var files: [URL] = []
-        for (index, slide) in slides.enumerated() {
+        for (index, (slide, page)) in slides.enumerated() {
+            guard let page else { throw ExportError.cannotRender(slide) }
             let file = folder.appending(path: fileName(for: slide, position: index + 1))
             // Frees each large image right away instead of after the whole loop.
-            try autoreleasepool { try writePNG(of: slide, to: file) }
+            try autoreleasepool {
+                guard writePNG(of: page, to: file) else { throw ExportError.cannotRender(slide) }
+            }
             files.append(file)
         }
 
-        NSPasteboard.general.clearContents()
-        guard NSPasteboard.general.writeObjects(files as [NSURL]) else { throw ExportError.clipboard }
+        pasteboard.clearContents()
+        guard pasteboard.writeObjects(files as [NSURL]) else { throw ExportError.clipboard }
     }
 
     /// Called at launch. Recent files stay, because they may still be on the
@@ -68,9 +71,7 @@ enum SlideExporter {
     }
 
     /// Draws the page from the PDF itself, so text is sharp at any zoom level.
-    private static func writePNG(of slide: Slide, to file: URL) throws {
-        guard let page = slide.document.page(at: slide.pageIndex) else { throw ExportError.cannotRender(slideNumber: slide.number) }
-
+    private static func writePNG(of page: PDFPage, to file: URL) -> Bool {
         var size = page.bounds(for: .cropBox).size
         if page.rotation % 180 != 0 { size = CGSize(width: size.height, height: size.width) }
         let scale = longSide / max(size.width, size.height)
@@ -83,7 +84,7 @@ enum SlideExporter {
             bytesPerRow: 0,
             space: CGColorSpace(name: CGColorSpace.sRGB)!,
             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-        ) else { throw ExportError.cannotRender(slideNumber: slide.number) }
+        ) else { return false }
 
         // PDF pages have no background of their own, so paint white first.
         context.setFillColor(.white)
@@ -94,8 +95,8 @@ enum SlideExporter {
 
         guard let image = context.makeImage(),
               let destination = CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil)
-        else { throw ExportError.cannotRender(slideNumber: slide.number) }
+        else { return false }
         CGImageDestinationAddImage(destination, image, nil)
-        guard CGImageDestinationFinalize(destination) else { throw ExportError.cannotRender(slideNumber: slide.number) }
+        return CGImageDestinationFinalize(destination)
     }
 }
