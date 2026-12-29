@@ -30,6 +30,9 @@ final class ReaderModel {
         pdfView = PDFView()
         pdfView.displayMode = .singlePageContinuous
         pdfView.autoScales = true
+        // PDFView claims dropped files but ignores them. Without this, a PDF
+        // dropped on the page would never reach ContentView's drop handler.
+        pdfView.unregisterDraggedTypes()
     }
 
     var title: String {
