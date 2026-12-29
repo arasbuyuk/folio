@@ -8,9 +8,10 @@ Briefly explain important decisions to the owner.
 
 - No third-party libraries. Keep the code simple.
 - Small git commits, one idea each.
-- Step 1 never writes to a PDF. (Highlighting, a later step, is the only
-  feature that may.)
-- Don't build a later step until the owner asks for it.
+- Only `Highlighter.save` may write to a PDF, and only for highlights the
+  person made. Everything else treats PDFs as read-only.
+- Folio must work fully without notes. Never create a `.md` file unless the
+  person starts a note.
 
 ## Build and run
 
@@ -28,8 +29,13 @@ synchronized folder), so adding a Swift file needs no project change.
 - `ContentView.swift`: window layout, toolbar, search field, drag and drop
 - `ReaderModel.swift`: the open PDF, current page, search, last-page memory
 - `PDFReaderView.swift`, `ThumbnailsView.swift`: wrappers around PDFKit views
+- `SidebarView.swift`: left column, switches between thumbnails and folder
+- `FolderModel.swift`, `FolderView.swift`: the lectures folder
+- `NoteModel.swift`, `NoteView.swift`, `MarkdownEditor.swift`: the note
+- `SlideLink.swift`: writing and reading links to slides
+- `Highlighter.swift`: adding, removing and saving highlights
 - `Slide.swift`, `TrayModel.swift`, `TrayView.swift`: the tray
-- `KeyListener.swift`: the S and left/right arrow keys
+- `KeyListener.swift`: the S, H and left/right arrow keys
 - `SlideExporter.swift`: PNG rendering, clipboard, cleanup
 
 ## Decisions
@@ -37,7 +43,7 @@ synchronized folder), so adding a Swift file needs no project change.
 - **`ReaderModel` owns the `PDFView`.** PDFKit's viewer is an AppKit view that
   keeps its own state (page, zoom, selection). The model talks to it directly
   instead of copying that state into SwiftUI.
-- **S and the arrow keys use a local key event monitor, not menu shortcuts**,
+- **S, H and the arrow keys use a local key event monitor, not menu shortcuts**,
   so they can be ignored while a text field has focus.
 - **The tray holds a PDF and page number per slide**, and spans several PDFs.
   Duplicates are detected by file path and page. It is not saved on quit.
@@ -46,15 +52,17 @@ synchronized folder), so adding a Swift file needs no project change.
   puts the file URLs on the clipboard. They must outlive the copy, or pasting
   fails; launch removes only folders older than a day.
 - **Last page** is stored in UserDefaults by file path.
-- **No App Sandbox**, because the later folder sidebar and notes need normal
-  file access.
-
-## Later steps (not built yet)
-
-1. Text highlighting saved into the PDF: `PDFAnnotation` highlights made from
-   `pdfView.currentSelection`, then `PDFDocument.write(to:)`.
-2. Folder sidebar showing a normal folder on disk: shown in the left column
-   with the thumbnails; a click calls `ReaderModel.open(_:)`.
-3. One Markdown note per PDF, next to it: `Lecture 03.pdf` → `Lecture 03.md`.
-4. Links from notes to slides: a link names a page and jumps to it through
-   `ReaderModel`.
+- **No App Sandbox**, because the folder sidebar and notes need normal file
+  access.
+- **The folder is listed one level at a time** and read again when Folio comes
+  to the front. Nothing in it is moved or changed.
+- **Notes are optional**: the panel is hidden until switched on, and
+  `Lecture 03.md` is created only by "Start a Note". Edits save after a
+  one-second pause. If another app changed the file meanwhile, Folio asks, or
+  keeps both versions when there is no time to ask.
+- **Slide links are ordinary Markdown**: `[slide 14](Lecture%2003.pdf#page=14)`,
+  relative to the note, so other apps understand them. Renaming a PDF breaks
+  links to it.
+- **Highlights go into the original PDF with no backup** (the owner's choice).
+  Saving writes a new file, checks it and then swaps it in. It refuses if
+  another app changed the PDF since it was opened, or if the PDF is protected.
