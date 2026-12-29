@@ -33,15 +33,6 @@ struct TrayView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
-        .alert("Tray", isPresented: hasError) {
-            Button("OK") {}
-        } message: {
-            Text(tray.errorMessage ?? "")
-        }
-    }
-
-    private var hasError: Binding<Bool> {
-        Binding { tray.errorMessage != nil } set: { if !$0 { tray.errorMessage = nil } }
     }
 
     @ViewBuilder private func menu(for slide: Slide) -> some View {

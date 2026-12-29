@@ -14,7 +14,10 @@ struct ContentView: View {
     var pasteboard = NSPasteboard.general
     @AppStorage("sidebarTab") private var sidebarTab = SidebarView.Tab.slides
     @State private var columns = NavigationSplitViewVisibility.all
+    /// The whole right column.
     @State private var isTrayShown = true
+    /// Whether the tray is open below an explanation.
+    @AppStorage("showsTrayBelowExplanation") private var isTrayOpen = true
     @AppStorage("showsNotes") private var isNoteShown = false
     @State private var keys = KeyListener()
     /// What is typed in the dialog that asks for slide numbers.
@@ -66,10 +69,13 @@ struct ContentView: View {
                 VStack(spacing: 0) {
                     if !explanations.isEmpty {
                         ExplanationView(explanations: explanations, onEdit: edit, onRemove: note.remove, onOpenLink: openLink)
-                            .frame(height: column.size.height * (tray.slides.isEmpty ? 0.7 : 0.5))
+                            .frame(height: isTrayOpen ? column.size.height * (tray.slides.isEmpty ? 0.7 : 0.5) : nil)
                         Divider()
+                        trayBar
                     }
-                    TrayView(tray: tray, prompts: prompts, note: note) { reader.open($0.url, slideNumber: $0.number) }
+                    if isTrayOpen || explanations.isEmpty {
+                        TrayView(tray: tray, prompts: prompts, note: note) { reader.open($0.url, slideNumber: $0.number) }
+                    }
                 }
             }
             .inspectorColumnWidth(min: 170, ideal: 240, max: 520)
@@ -139,6 +145,12 @@ struct ContentView: View {
             Button("OK") {}
         } message: {
             Text(practice.errorMessage ?? "")
+        }
+        // Here and not in the tray, which may be closed while copying from the menu.
+        .alert("Tray", isPresented: hasTrayError) {
+            Button("OK") {}
+        } message: {
+            Text(tray.errorMessage ?? "")
         }
         .onChange(of: folder.root, initial: true) { index.update(root: folder.root) }
         .onChange(of: index.focusRequests) {
@@ -280,6 +292,28 @@ struct ContentView: View {
 
     private var hasPracticeError: Binding<Bool> {
         Binding { practice.errorMessage != nil } set: { if !$0 { practice.errorMessage = nil } }
+    }
+
+    private var hasTrayError: Binding<Bool> {
+        Binding { tray.errorMessage != nil } set: { if !$0 { tray.errorMessage = nil } }
+    }
+
+    /// Opens and closes the tray below an explanation. The number shows that S
+    /// still adds slides while the tray is closed.
+    private var trayBar: some View {
+        Button { isTrayOpen.toggle() } label: {
+            HStack {
+                Text(tray.slides.isEmpty ? "Tray" : "Tray (\(tray.slides.count))").font(.headline)
+                Spacer()
+                Image(systemName: isTrayOpen ? "chevron.down" : "chevron.up").foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            // Makes the empty part between them clickable too.
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help(isTrayOpen ? "Close the tray, to give the explanation more room" : "Open the tray")
     }
 
     /// Adds text to the end of the note and shows it.
