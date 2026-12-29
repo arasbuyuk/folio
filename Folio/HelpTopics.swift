@@ -100,10 +100,11 @@ struct HelpTopic: Identifiable {
             Item("Set an exam date", "Choose **Practice > Exam Date…**, or right-click a folder. Every card then returns at least once before the exam."),
         ]),
         HelpTopic(title: "Updates", symbol: "arrow.down.circle", items: [
-            Item("Install an update", "When a new version is ready, a blue **Update** button appears at the top. It saves your work and opens Folio again at the same slide."),
-            Item("Update later", "You can ignore the button. The new version is then installed when you quit Folio."),
+            Item("Install an update", "When a new version is ready, a message points at the blue **Update** button at the top. The button saves your work and opens Folio again at the same slide."),
+            Item("See your version", "The version number is at the bottom left of this window. **Folio > About Folio** shows it too."),
+            Item("Update later", "Click **Later** to hide the message. The button stays, and the new version is then installed when you quit Folio."),
         ] + (OnlineUpdates.standard == nil ? [] : [
-            Item("Where updates come from", "Folio looks for a new version when it opens and a few times a day. **Folio > Check for Updates…** looks right away. It installs only versions signed by the maker of Folio."),
+            Item("Where updates come from", "Folio looks for a new version when it opens and a few times a day. **Folio > Check for Updates…** looks right away. Without an internet connection everything else works as usual, and Folio looks again once you are online. It installs only versions signed by the maker of Folio."),
         ])),
     ]
 }

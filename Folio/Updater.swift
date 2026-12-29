@@ -7,17 +7,22 @@ final class Updater {
     private let app: URL
     private let update: URL
     private let online: OnlineUpdates?
+    private let defaults: UserDefaults
+    private static let seenKey = "seenUpdate"
     /// Set while a newer version waits.
     private(set) var isReady = false
-    private var isDownloading = false
+    /// True until the person has seen the message about the waiting version.
+    private(set) var isNews = false
+    private(set) var waitingVersion = ""
     /// The answer to "Check for Updates…".
     var message: String?
 
     init(app: URL, update: URL = URL.applicationSupportDirectory.appending(path: "Folio/Update.noindex/Folio.app"),
-         online: OnlineUpdates? = .standard) {
+         online: OnlineUpdates? = .standard, defaults: UserDefaults = .standard) {
         self.app = app
         self.update = update
         self.online = online
+        self.defaults = defaults
     }
 
     /// Nil for a copy started from Xcode, which must not replace itself, and
@@ -34,26 +39,49 @@ final class Updater {
         let isNowReady = waiting != nil && waiting?.identifier == AppInfo(of: app)?.identifier
         // Setting it redraws the window, so only do that for a change.
         if isReady != isNowReady { isReady = isNowReady }
+        if isNowReady, waitingVersion != waiting?.version { waitingVersion = waiting?.version ?? "" }
+        let isNowNews = isNowReady && defaults.string(forKey: Self.seenKey) != waitingID
+        if isNews != isNowNews { isNews = isNowNews }
     }
 
-    /// Looks for a newer version online. Without `isAsked` it stays silent,
+    var newsTitle: String {
+        // Versions made on this Mac between two releases share a number.
+        waitingVersion == AppInfo(of: app)?.version ? "A new version of Folio is ready" : "Folio \(waitingVersion) is ready"
+    }
+
+    /// The date too, for the same reason.
+    private var waitingID: String {
+        let file = update.appending(path: "Contents/Info.plist").path
+        let date = (try? FileManager.default.attributesOfItem(atPath: file))?[.modificationDate] as? Date
+        return "\(waitingVersion) \(date?.timeIntervalSince1970 ?? 0)"
+    }
+
+    /// The message is shown once for each version. The button stays.
+    func didSeeNews() {
+        defaults.set(waitingID, forKey: Self.seenKey)
+        isNews = false
+    }
+
+    /// Looks for a newer version online, and returns false if that failed.
+    /// Without `isAsked` it stays silent and waits for an internet connection,
     /// because being offline is no reason to disturb anybody.
-    func checkOnline(isAsked: Bool = false) async {
-        guard let online, !isDownloading, let current = AppInfo(of: app) else { return }
-        isDownloading = true
-        defer { isDownloading = false }
+    @discardableResult
+    func checkOnline(isAsked: Bool = false) async -> Bool {
+        guard let online, let current = AppInfo(of: app) else { return true }
         check()
         // A version that waits already counts, so it isn't downloaded twice.
         let newest = isReady ? AppInfo(of: update)?.version ?? current.version : current.version
         do {
-            _ = try await online.download(newerThan: newest, identifier: current.identifier, to: update)
+            _ = try await online.download(newerThan: newest, identifier: current.identifier, to: update, waitsForInternet: !isAsked)
             check()
             if isAsked {
                 message = isReady ? "A new version is ready. Click Update at the top of the window to install it."
                     : "You have the newest version, \(current.version)."
             }
+            return true
         } catch {
             if isAsked { message = error.localizedDescription }
+            return false
         }
     }
 
@@ -62,6 +90,7 @@ final class Updater {
     func install() throws {
         _ = try FileManager.default.replaceItemAt(app, withItemAt: update, options: .usingNewMetadataOnly)
         isReady = false
+        isNews = false
     }
 
     /// Quits, and opens Folio again. An app can't start itself after quitting,

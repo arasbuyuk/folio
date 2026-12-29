@@ -11,7 +11,7 @@ struct UpdaterTests {
         folder = try TestFolder()
         app = folder.url.appending(path: "Applications/Folio.app")
         update = folder.url.appending(path: "Update.noindex/Folio.app")
-        updater = Updater(app: app, update: update, online: nil)
+        updater = Updater(app: app, update: update, online: nil, defaults: folder.defaults)
         try makeApp(at: app, version: "old")
     }
 
@@ -39,6 +39,24 @@ struct UpdaterTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: app.deletingLastPathComponent().path) == ["Folio.app"])
         updater.check()
         #expect(!updater.isReady)
+    }
+
+    @Test func announcesEachVersionOnce() throws {
+        updater.check()
+        #expect(!updater.isNews)
+        try makeApp(at: update, version: "new", number: "2.0")
+        updater.check()
+        #expect(updater.isNews && updater.newsTitle == "Folio 2.0 is ready")
+        updater.didSeeNews()
+        updater.check()
+        #expect(!updater.isNews && updater.isReady)
+        // Also after a restart, until there is another version.
+        let later = Updater(app: app, update: update, online: nil, defaults: folder.defaults)
+        later.check()
+        #expect(!later.isNews && later.isReady)
+        try makeApp(at: update, version: "new", number: "2.1")
+        later.check()
+        #expect(later.isNews)
     }
 
     @Test func ignoresAnotherApp() throws {
@@ -74,8 +92,8 @@ struct UpdaterTests {
     @Test func downloadsAndInstallsAGenuineRelease() async throws {
         let key = Curve25519.Signing.PrivateKey()
         let online = OnlineUpdates(page: try publish("1.9", signedBy: key), key: key.publicKey)
-        let updater = Updater(app: app, update: update, online: online)
-        await updater.checkOnline(isAsked: true)
+        let updater = Updater(app: app, update: update, online: online, defaults: folder.defaults)
+        #expect(await updater.checkOnline(isAsked: true))
         #expect(!updater.isReady && updater.message?.contains("newest version, 1.9") == true)
 
         _ = try publish("1.10", signedBy: key)
@@ -92,7 +110,9 @@ struct UpdaterTests {
     @Test func refusesEverythingElse() async throws {
         let key = Curve25519.Signing.PrivateKey()
         func isRefused(_ page: URL) async -> Bool {
-            let updater = Updater(app: app, update: update, online: OnlineUpdates(page: page, key: key.publicKey))
+            let updater = Updater(app: app, update: update, online: OnlineUpdates(page: page, key: key.publicKey), defaults: folder.defaults)
+            // Silent unless somebody asked.
+            guard await !updater.checkOnline(), updater.message == nil else { return false }
             await updater.checkOnline(isAsked: true)
             return !updater.isReady && updater.message != nil && !FileManager.default.fileExists(atPath: update.path)
         }

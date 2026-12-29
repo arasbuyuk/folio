@@ -5,6 +5,8 @@ struct HelpView: View {
     @State private var selection: HelpTopic.ID? = HelpTopic.all[0].id
     @State private var query = ""
 
+    private let version = AppInfo(of: Bundle.main.bundleURL)?.version ?? ""
+
     private var topics: [HelpTopic] {
         let isSearching = !query.allSatisfy(\.isWhitespace)
         return isSearching ? HelpTopic.matching(query) : HelpTopic.all.filter { $0.id == selection }
@@ -16,6 +18,13 @@ struct HelpView: View {
                 Label(topic.title, systemImage: topic.symbol)
             }
             .navigationSplitViewColumnWidth(210)
+            .safeAreaInset(edge: .bottom) {
+                Text("Folio \(version)")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .padding(10)
+            }
         } detail: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {

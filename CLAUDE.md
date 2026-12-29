@@ -162,6 +162,9 @@ because everything in there is copied into the app.
   "What is new"` makes the files, and `--publish` puts them online: only when the
   owner says so. Friends download `Folio.dmg`; installed copies read
   `release.json` and download `Folio.zip`.
+- **The update message shows once per version and closes only with its buttons**,
+  because macOS would otherwise close it unread when another app comes to the
+  front. Offline, Folio waits for a connection and says nothing.
 - **Every release is signed with the owner's own key**, kept outside the
   repository in `~/Library/Application Support/Folio Release`. Folio refuses
   anything else. The key can never change after the first release.

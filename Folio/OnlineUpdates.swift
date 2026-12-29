@@ -25,7 +25,7 @@ nonisolated struct OnlineUpdates: Sendable {
         var errorDescription: String? {
             switch self {
             case .notGenuine: "The new version could not be verified, so it was not installed."
-            case .notReachable: "The page with new versions could not be reached. Try again later."
+            case .notReachable: "The page with new versions could not be reached. Check your internet connection, or try again later."
             case .needsNewerSystem(let version): "The newest Folio needs macOS \(version) or later."
             }
         }
@@ -49,9 +49,15 @@ nonisolated struct OnlineUpdates: Sendable {
     }()
 
     /// Downloads the newest version to `destination` if it is newer than
-    /// `version`. Returns whether it did.
-    func download(newerThan version: String, identifier: String, to destination: URL) async throws -> Bool {
-        let release = try JSONDecoder().decode(Release.self, from: await load(page.appending(path: "latest/download/release.json")))
+    /// `version`. Returns whether it did. Without an internet connection it
+    /// fails, or goes on by itself once there is one.
+    func download(newerThan version: String, identifier: String, to destination: URL, waitsForInternet: Bool = false) async throws -> Bool {
+        let settings = URLSessionConfiguration.ephemeral
+        settings.waitsForConnectivity = waitsForInternet
+        let session = URLSession(configuration: settings)
+        defer { session.finishTasksAndInvalidate() }
+
+        let release = try JSONDecoder().decode(Release.self, from: await load(page.appending(path: "latest/download/release.json"), with: session))
         guard key.isValidSignature(release.signature, for: release.signedText) else { throw UpdateError.notGenuine }
         guard Self.isVersion(release.version, newerThan: version) else { return false }
         let system = ProcessInfo.processInfo.operatingSystemVersion
@@ -59,7 +65,7 @@ nonisolated struct OnlineUpdates: Sendable {
             throw UpdateError.needsNewerSystem(release.minimumSystem)
         }
 
-        let zip = try await load(page.appending(path: "download/v\(release.version)/Folio.zip"))
+        let zip = try await load(page.appending(path: "download/v\(release.version)/Folio.zip"), with: session)
         guard SHA256.hash(data: zip).map({ String(format: "%02x", $0) }).joined() == release.sha256 else { throw UpdateError.notGenuine }
 
         // Unpacked beside its destination, so that a half-finished copy is
@@ -78,9 +84,8 @@ nonisolated struct OnlineUpdates: Sendable {
         return true
     }
 
-    private func load(_ url: URL) async throws -> Data {
-        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+    private func load(_ url: URL, with session: URLSession) async throws -> Data {
+        guard let (data, response) = try? await session.data(from: url),
               (response as? HTTPURLResponse)?.statusCode ?? 200 == 200 else { throw UpdateError.notReachable }
         return data
     }

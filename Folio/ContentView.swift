@@ -129,8 +129,8 @@ struct ContentView: View {
         }
         .task {
             while let updater, !Task.isCancelled {
-                await updater.checkOnline()
-                try? await Task.sleep(for: .seconds(6 * 60 * 60))
+                let isDone = await updater.checkOnline()
+                try? await Task.sleep(for: .seconds(isDone ? 6 * 60 * 60 : 10 * 60))
             }
         }
         .alert("Updates", isPresented: Binding { updater?.message != nil } set: { if !$0 { updater?.message = nil } }) {
@@ -551,6 +551,34 @@ struct ContentView: View {
         return !reader.hasUnsavedHighlights && note.isSaved
     }
 
+    /// Only its buttons close it. macOS would also close it when another app
+    /// comes to the front, before anybody has read it.
+    /// Not during practice: it would be in the way, and the button is off then.
+    private var isShowingNews: Binding<Bool> {
+        Binding { updater?.isNews == true && !practice.isPracticing } set: { _ in }
+    }
+
+    /// Points at the Update button.
+    private var updateNews: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(updater?.newsTitle ?? "").font(.headline)
+            Text("Click **Update** to switch to it. It takes a few seconds, saves your work and returns to this slide.")
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button("Later") { updater?.didSeeNews() }
+                Button("Update") {
+                    updater?.didSeeNews()
+                    installUpdate()
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(16)
+        .frame(width: 300)
+        .interactiveDismissDisabled()
+    }
+
     private func installUpdate() {
         guard saveEverything() else {
             reader.errorMessage = reader.errorMessage ?? "Folio was not updated, because your note could not be saved first."
@@ -589,6 +617,7 @@ struct ContentView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(practice.isPracticing)
                     .help("A new version of Folio is ready. This saves your work, and opens Folio again at this slide.")
+                    .popover(isPresented: isShowingNews, arrowEdge: .bottom) { updateNews }
             }
         }
         ToolbarItemGroup {
