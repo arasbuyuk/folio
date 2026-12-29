@@ -30,7 +30,7 @@ enum SlideExporter {
         FileManager.default.temporaryDirectory.appending(path: "Folio Exports", directoryHint: .isDirectory)
     }
 
-    /// Writes one PNG per slide, then copies the file URLs, as Finder does when
+    /// Writes one PNG per slide, each with a line that names it, then copies the file URLs, as Finder does when
     /// you copy several files. The files stay on disk: pasting reads them later.
     static func copyImages(of items: [Item], to pasteboard: NSPasteboard = .general) throws {
         let folder = try makeFolder()
@@ -40,7 +40,7 @@ enum SlideExporter {
             let file = folder.appending(path: fileName(for: slide, position: index + 1))
             // Frees each large image right away instead of after the whole loop.
             try autoreleasepool {
-                guard writePNG(of: page, area: slide.area, to: file) else { throw ExportError.cannotRender(slide) }
+                guard writePNG(of: LabeledSlide(slide: slide, page: page), to: file) else { throw ExportError.cannotRender(slide) }
             }
             files.append(file)
         }
@@ -54,27 +54,10 @@ enum SlideExporter {
         guard let context = CGContext(file as CFURL, mediaBox: nil, nil) else { throw ExportError.cannotWrite }
         for (slide, page) in items {
             guard let page else { throw ExportError.cannotRender(slide) }
-            let size = drawnSize(of: page, area: slide.area)
-            // The label is as large as text on the slide, whatever its size.
-            let labelHeight = max(size.width, size.height) * 0.04
-            let label = NSAttributedString(string: slide.label, attributes: [
-                .font: NSFont.systemFont(ofSize: labelHeight * 0.6), .foregroundColor: NSColor.black,
-            ])
-            // Widened if needed, so that the label of a small snip fits.
-            let width = max(size.width, label.size().width + labelHeight)
-            var box = CGRect(x: 0, y: 0, width: width, height: size.height + labelHeight)
+            let picture = LabeledSlide(slide: slide, page: page)
+            var box = CGRect(origin: .zero, size: picture.size)
             context.beginPage(mediaBox: &box)
-            context.setFillColor(.white)
-            context.fill(box)
-
-            NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
-            label.draw(at: CGPoint(x: labelHeight * 0.5, y: labelHeight * 0.15))
-            NSGraphicsContext.current = nil
-
-            context.saveGState()
-            context.translateBy(x: 0, y: labelHeight)
-            draw(page, area: slide.area, in: context)
-            context.restoreGState()
+            picture.draw(in: context)
             context.endPage()
         }
         context.closePDF()
@@ -91,6 +74,42 @@ enum SlideExporter {
             if let created, created < Date.now.addingTimeInterval(-maxAge) {
                 try? manager.removeItem(at: folder)
             }
+        }
+    }
+
+    /// A slide with a line under it, such as "Lecture 03, slide 14". Many slides
+    /// have no number of their own, or a different one.
+    private struct LabeledSlide {
+        let slide: Slide
+        let page: PDFPage
+        let size: CGSize
+        private let label: NSAttributedString
+        private let labelHeight: CGFloat
+
+        init(slide: Slide, page: PDFPage) {
+            self.slide = slide
+            self.page = page
+            let pageSize = drawnSize(of: page, area: slide.area)
+            // The label is as large as text on the slide, whatever its size.
+            labelHeight = max(pageSize.width, pageSize.height) * 0.04
+            label = NSAttributedString(string: slide.label, attributes: [
+                .font: NSFont.systemFont(ofSize: labelHeight * 0.6), .foregroundColor: NSColor.black,
+            ])
+            // Widened if needed, so that the label of a small snip fits.
+            size = CGSize(width: max(pageSize.width, label.size().width + labelHeight), height: pageSize.height + labelHeight)
+        }
+
+        func draw(in context: CGContext) {
+            context.setFillColor(.white)
+            context.fill(CGRect(origin: .zero, size: size))
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+            label.draw(at: CGPoint(x: labelHeight * 0.5, y: labelHeight * 0.15))
+            NSGraphicsContext.current = nil
+
+            context.saveGState()
+            context.translateBy(x: 0, y: labelHeight)
+            SlideExporter.draw(page, area: slide.area, in: context)
+            context.restoreGState()
         }
     }
 
@@ -149,7 +168,10 @@ enum SlideExporter {
     /// Draws a page, or part of it, from the PDF itself, so text is sharp at
     /// any zoom level.
     static func image(of page: PDFPage, area: CGRect?, longSide: CGFloat) -> CGImage? {
-        let size = drawnSize(of: page, area: area)
+        image(size: drawnSize(of: page, area: area), longSide: longSide) { draw(page, area: area, in: $0) }
+    }
+
+    private static func image(size: CGSize, longSide: CGFloat, draw: (CGContext) -> Void) -> CGImage? {
         let scale = longSide / max(size.width, size.height)
         guard let context = CGContext(
             data: nil,
@@ -166,12 +188,12 @@ enum SlideExporter {
         context.fill(CGRect(x: 0, y: 0, width: context.width, height: context.height))
         context.interpolationQuality = .high
         context.scaleBy(x: scale, y: scale)
-        draw(page, area: area, in: context)
+        draw(context)
         return context.makeImage()
     }
 
-    private static func writePNG(of page: PDFPage, area: CGRect?, to file: URL) -> Bool {
-        guard let image = image(of: page, area: area, longSide: longSide),
+    private static func writePNG(of picture: LabeledSlide, to file: URL) -> Bool {
+        guard let image = image(size: picture.size, longSide: longSide, draw: picture.draw),
               let destination = CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil)
         else { return false }
         CGImageDestinationAddImage(destination, image, nil)

@@ -122,7 +122,7 @@ because everything in there is copied into the app.
 - **The search index is a copy in Caches** and can be deleted at any time. Text
   recognition runs on the Mac with Apple's Vision; nothing is sent anywhere.
 - **Search ignores capitals and accents, and treats Turkish "ı" as "i".**
-- **Labels in the exported PDF, the prompts and `ClaudeAnswer` all use the same
+- **Labels under copied slides, the prompts and `ClaudeAnswer` all use the same
   form**, "Lecture 03, slide 14". Change them together. The explaining prompt
   leaves the name out (the owner's choice), so "Slide 14" alone is linked to the
   open PDF.

@@ -1,5 +1,6 @@
 import PDFKit
 import Testing
+import Vision
 
 struct TrayTests {
     let folder: TestFolder
@@ -88,7 +89,7 @@ struct TrayTests {
         #expect(tray.thumbnail(of: tray.slides[0])?.tiffRepresentation != before)
     }
 
-    @Test func copiesOneImagePerSlide() throws {
+    @Test func copiesOneImagePerSlide() async throws {
         let (tray, _) = makeTray()
         try add([2, 0], of: folder.makePDF("Lecture 03.pdf"), to: tray)
         // A clipboard of its own, so the test leaves yours alone.
@@ -99,6 +100,11 @@ struct TrayTests {
         #expect(files.map(\.lastPathComponent) == ["01 - Lecture 03 - slide 3.png", "02 - Lecture 03 - slide 1.png"])
         let image = try #require(NSBitmapImageRep(data: Data(contentsOf: files[0])))
         #expect(max(image.pixelsWide, image.pixelsHigh) == 2000)
+        // The picture names its slide too, by Folio's count.
+        var request = RecognizeTextRequest()
+        request.recognitionLanguages = [Locale.Language(identifier: "en-US")]
+        let text = try await request.perform(on: #require(image.cgImage)).compactMap { $0.topCandidates(1).first?.string }
+        #expect(text.contains("Lecture 03, slide 3") && text.contains("Topic number 3"), "\(text)")
         try FileManager.default.removeItem(at: files[0].deletingLastPathComponent())
     }
 

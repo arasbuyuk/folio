@@ -69,7 +69,7 @@ final class PromptStore {
 
     ### Slide 14: Stable sorting
 
-    Take the number from the file name or from the label under the slide. Don't write the name of the lecture, and don't comment on file names or labels. If you mention another slide, write only "slide 12".
+    Take the number from the small line under the slide, which ends in "slide 14". It is also at the end of the file name. Ignore any other number printed on the slide, because some slides have none or a different one. Don't write the name of the lecture, and don't comment on numbers, file names or labels. If you mention another slide, write only "slide 12".
 
     For each slide:
 
