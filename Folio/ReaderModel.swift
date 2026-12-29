@@ -33,7 +33,7 @@ final class ReaderModel {
     private static let lastPagesKey = "lastPages"
 
     init() {
-        pdfView = PDFView()
+        pdfView = ReaderPDFView()
         pdfView.displayMode = .singlePageContinuous
         pdfView.autoScales = true
         // PDFView claims dropped files but ignores them. Without this, a PDF
@@ -77,6 +77,7 @@ final class ReaderModel {
         document = newDocument
         fileDate = newFileDate
         hasUnsavedHighlights = false
+        pdfView.undoManager?.removeAllActions()
         pdfView.document = newDocument
         pdfView.autoScales = true
         showSlide(at: min(max(startPage, 0), newDocument.pageCount - 1))
@@ -134,10 +135,26 @@ final class ReaderModel {
             errorMessage = "This PDF is protected, so highlights can't be saved in it."
             return
         }
-        Highlighter.toggle(selection)
+        guard let change = Highlighter.change(for: selection) else { return }
+        apply(change)
         pdfView.clearSelection()
-        selection.pages.forEach(pdfView.annotationsChanged(on:))
+        // The toolbar button may have been clicked from the search field. With
+        // the PDF focused, Cmd+Z undoes the highlight.
+        focusPDF()
+    }
+
+    private func apply(_ change: Highlighter.Change) {
+        change.apply()
+        change.highlights.forEach { pdfView.annotationsChanged(on: $0.page) }
         hasUnsavedHighlights = true
+
+        // Undoing runs this again with the opposite change. That registers the
+        // original change once more, which is what makes redo work.
+        pdfView.undoManager?.registerUndo(withTarget: self) { reader in
+            reader.apply(change.opposite)
+            reader.showPage(of: change)
+        }
+        pdfView.undoManager?.setActionName("Highlight")
 
         // Saving a big PDF takes a moment, so wait for a pause in highlighting.
         saveTask?.cancel()
@@ -145,6 +162,12 @@ final class ReaderModel {
             try? await Task.sleep(for: .seconds(1))
             if !Task.isCancelled { saveHighlights() }
         }
+    }
+
+    /// Moves to the slide an undo changed, so that it never happens unseen.
+    private func showPage(of change: Highlighter.Change) {
+        guard let document, let page = change.highlights.first?.page, !pdfView.visiblePages.contains(page) else { return }
+        showSlide(at: document.index(for: page))
     }
 
     /// Also called before another PDF opens and when Folio quits.

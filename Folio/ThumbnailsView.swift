@@ -7,7 +7,7 @@ struct ThumbnailsView: NSViewRepresentable {
     let pdfView: PDFView
 
     func makeNSView(context: Context) -> PDFThumbnailView {
-        let view = PDFThumbnailView()
+        let view = ReaderThumbnailView()
         view.pdfView = pdfView
         view.thumbnailSize = CGSize(width: 150, height: 110)
         view.maximumNumberOfColumns = 1
@@ -16,4 +16,13 @@ struct ThumbnailsView: NSViewRepresentable {
     }
 
     func updateNSView(_ view: PDFThumbnailView, context: Context) {}
+}
+
+/// Passes Undo and Redo on to the PDF, so that Cmd+Z also undoes highlights
+/// while the thumbnails have focus.
+private final class ReaderThumbnailView: PDFThumbnailView {
+    private var reader: ReaderPDFView? { pdfView as? ReaderPDFView }
+
+    @objc func undo(_ sender: Any?) { reader?.undo(sender) }
+    @objc func redo(_ sender: Any?) { reader?.redo(sender) }
 }

@@ -17,14 +17,33 @@ enum Highlighter {
         }
     }
 
-    /// Highlights the selected text, or removes the highlights it touches.
-    static func toggle(_ selection: PDFSelection) {
-        let touched = selection.pages.map { page in (page, highlights(on: page, touching: selection)) }
-        if touched.contains(where: { !$0.1.isEmpty }) {
-            for (page, annotations) in touched { annotations.forEach(page.removeAnnotation) }
-        } else {
-            for page in selection.pages { addHighlight(to: page, for: selection) }
+    /// Highlights being added to or removed from their pages. Undoing a change
+    /// means applying its opposite.
+    struct Change {
+        let isAdding: Bool
+        let highlights: [(page: PDFPage, annotation: PDFAnnotation)]
+
+        var opposite: Change { Change(isAdding: !isAdding, highlights: highlights) }
+
+        func apply() {
+            for (page, annotation) in highlights {
+                if isAdding { page.addAnnotation(annotation) } else { page.removeAnnotation(annotation) }
+            }
         }
+    }
+
+    /// The change that highlights the selected text, or that removes the
+    /// highlights it touches. Nil if there is nothing to highlight.
+    static func change(for selection: PDFSelection) -> Change? {
+        let touched = selection.pages.flatMap { page in
+            highlights(on: page, touching: selection).map { (page: page, annotation: $0) }
+        }
+        if !touched.isEmpty { return Change(isAdding: false, highlights: touched) }
+
+        let new = selection.pages.compactMap { page in
+            makeHighlight(on: page, for: selection).map { (page: page, annotation: $0) }
+        }
+        return new.isEmpty ? nil : Change(isAdding: true, highlights: new)
     }
 
     /// One box per line of selected text on this page.
@@ -58,9 +77,9 @@ enum Highlighter {
         }
     }
 
-    private static func addHighlight(to page: PDFPage, for selection: PDFSelection) {
+    private static func makeHighlight(on page: PDFPage, for selection: PDFSelection) -> PDFAnnotation? {
         let boxes = lineBoxes(of: selection, on: page)
-        guard let first = boxes.first else { return }
+        guard let first = boxes.first else { return nil }
         let bounds = boxes.dropFirst().reduce(first) { $0.union($1) }
 
         let highlight = PDFAnnotation(bounds: bounds, forType: .highlight, withProperties: nil)
@@ -72,7 +91,7 @@ enum Highlighter {
                 CGPoint(x: box.minX, y: box.minY), CGPoint(x: box.maxX, y: box.minY),
             ].map { NSValue(point: $0) }
         }
-        page.addAnnotation(highlight)
+        return highlight
     }
 
     static func modificationDate(of url: URL) -> Date? {

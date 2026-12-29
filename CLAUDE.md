@@ -66,3 +66,6 @@ synchronized folder), so adding a Swift file needs no project change.
 - **Highlights go into the original PDF with no backup** (the owner's choice).
   Saving writes a new file, checks it and then swaps it in. It refuses if
   another app changed the PDF since it was opened, or if the PDF is protected.
+- **Cmd+Z follows focus.** `ReaderPDFView` has its own undo history for
+  highlights, and the note has its own for typing. Opening a PDF clears the
+  highlight history. Undo saves to the PDF like any other highlight change.
