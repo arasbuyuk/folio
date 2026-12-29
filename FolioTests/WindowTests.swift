@@ -6,6 +6,7 @@ import Testing
 struct WindowTests {
     let folder: TestFolder
     let reader: ReaderModel, tray: TrayModel, note = NoteModel(), practice: PracticeModel
+    let lectures = FolderModel()
     let window: NSWindow
     let pasteboard = NSPasteboard.withUniqueName()
     let pdf: URL
@@ -21,7 +22,7 @@ struct WindowTests {
         tray = TrayModel(memory: memory, defaults: defaults)
         practice = PracticeModel(storage: folder.url.appending(path: "practice.json"))
         let view = ContentView(
-            reader: reader, tray: tray, folder: FolderModel(), note: note,
+            reader: reader, tray: tray, folder: lectures, note: note,
             index: LibraryIndex(storage: folder.url.appending(path: "index.json")),
             prompts: PromptStore(file: folder.url.appending(path: "Prompts.md")), practice: practice,
             pasteboard: pasteboard)
@@ -41,6 +42,47 @@ struct WindowTests {
         NSApplication.shared.postEvent(event, atStart: false)
         while let next = NSApp.nextEvent(matching: .any, until: .now + 0.02, inMode: .default, dequeue: true) { NSApp.sendEvent(next) }
         try? await Task.sleep(for: .milliseconds(100))
+    }
+
+    private func find<V: NSView>(_ type: V.Type, in view: NSView?, where matches: @escaping (V) -> Bool = { _ in true }) -> V? {
+        guard let view else { return nil }
+        if let found = view as? V, matches(found) { return found }
+        return view.subviews.lazy.compactMap { find(type, in: $0, where: matches) }.first
+    }
+
+    /// Fills in the rename dialog and presses its button.
+    @Test func renamingTheOpenPDF() async throws {
+        defer {
+            window.close()
+            pasteboard.releaseGlobally()
+        }
+        reader.open(pdf, slideNumber: 3)
+        try await Task.sleep(for: .milliseconds(500))
+        note.text += "\nNot saved yet"
+        reader.pdfView.setCurrentSelection(reader.document?.findString("Topic number 3").first, animate: false)
+        reader.toggleHighlight()
+
+        lectures.renaming = FolderItem(url: pdf, isFolder: false)
+        try await Task.sleep(for: .milliseconds(700))
+        let sheet = try #require(window.attachedSheet)
+        let field = try #require(find(NSTextField.self, in: sheet.contentView) { $0.isEditable })
+        #expect(field.stringValue == "Lecture 03")
+        sheet.makeFirstResponder(field)
+        let editor = try #require(field.currentEditor() as? NSTextView)
+        editor.insertText("Sorting 1.5", replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
+        let button = try #require(find(NSButton.self, in: sheet.contentView) { $0.title == "Rename" })
+        button.performClick(nil)
+        try await Task.sleep(for: .milliseconds(700))
+
+        #expect(reader.errorMessage == nil && reader.title == "Sorting 1.5" && reader.pageIndex == 2)
+        #expect(Highlighter.items(in: reader.document!).count == 1)
+        #expect(note.url?.lastPathComponent == "Sorting 1.5.md" && note.text.hasSuffix("Not saved yet"))
+        #expect(note.text.contains("(Sorting%201.5.pdf#page=6)"))
+        // Later changes must not bring the old files back.
+        note.text += "!"
+        note.save()
+        #expect(!FileManager.default.fileExists(atPath: pdf.path) && !FileManager.default.fileExists(atPath: folder.url.path + "/Lecture 03.md"))
+        #expect(practice.cards().count == 1)
     }
 
     @Test func readingAndPracticingWithTheKeyboard() async throws {

@@ -2,7 +2,7 @@ import Foundation
 
 /// The text of one PDF or note, as kept in the search index.
 nonisolated struct IndexedFile: Codable, Sendable {
-    let path: String
+    var path: String
     let date: Date
     /// One text per slide. A note has a single one.
     var pages: [String]

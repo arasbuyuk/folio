@@ -106,6 +106,17 @@ final class TrayModel {
         version += 1
     }
 
+    /// Call after Folio renames a PDF or a folder with PDFs in it.
+    func didRename(_ rename: Rename) {
+        for path in Set(slides.map(\.path)) where rename.path(path) != path { documents[path] = nil }
+        slides = slides.map { slide in
+            var slide = slide
+            slide.path = rename.path(slide.path)
+            return slide
+        }
+        version += 1
+    }
+
     /// The slide's page, or nil if the PDF is missing or can't be read.
     func page(of slide: Slide) -> PDFPage? {
         if documents[slide.path] == nil, let document = PDFDocument(url: slide.url) {

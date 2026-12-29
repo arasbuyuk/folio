@@ -39,6 +39,10 @@ struct FolioApp: App {
                         Button(url.deletingPathExtension().lastPathComponent) { reader.open(url) }
                     }
                 }
+                Button("Rename PDF…") {
+                    if let url = reader.document?.documentURL { folder.renaming = FolderItem(url: url, isFolder: false) }
+                }
+                .disabled(reader.document == nil || practice.isPracticing)
                 Button("Choose Lectures Folder…") { folder.showChoosePanel() }
                     .keyboardShortcut("o", modifiers: [.command, .shift])
             }

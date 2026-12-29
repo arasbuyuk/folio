@@ -72,6 +72,21 @@ final class PracticeModel {
         saved.schedules[card.id]?.daysUntilDue(now: now(), exam: exam(for: card.note)) ?? 0
     }
 
+    /// Call after Folio renames a PDF or folder. Exam dates belong to a folder.
+    func didRename(_ rename: Rename) {
+        guard !rename.cardIDs.isEmpty || saved.exams.keys.contains(where: { rename.path($0) != $0 }) else { return }
+        for (path, date) in saved.exams where rename.path(path) != path {
+            saved.exams[path] = nil
+            saved.exams[rename.path(path)] = date
+        }
+        let schedules = saved.schedules
+        for (old, new) in rename.cardIDs where schedules[old] != nil {
+            saved.schedules[old] = nil
+            saved.schedules[new] = schedules[old]
+        }
+        save()
+    }
+
     // MARK: Exams
 
     /// The exam date of the closest folder around a file that has one.

@@ -35,7 +35,7 @@ final class ReaderModel {
     /// The file's date when Folio last read or wrote it, to notice changes made
     /// by other apps.
     private var fileDate: Date?
-    private var hasUnsavedHighlights = false
+    private(set) var hasUnsavedHighlights = false
     private var saveTask: Task<Void, Never>?
 
     /// PDFKit's viewer keeps its own page, zoom and scroll position. The model
@@ -118,6 +118,17 @@ final class ReaderModel {
         focusPDF()
     }
 
+    /// Call after Folio renames a PDF or a folder with PDFs in it. An open PDF
+    /// can't change its address, so it is opened again at the same slide.
+    func didRename(_ rename: Rename) {
+        memory.didRename(rename)
+        for index in backPlaces.indices { backPlaces[index].url = rename.url(backPlaces[index].url) }
+        for index in forwardPlaces.indices { forwardPlaces[index].url = rename.url(forwardPlaces[index].url) }
+        if let url = document?.documentURL, rename.path(url.path) != url.path {
+            show(rename.url(url), slideNumber: pageIndex + 1)
+        }
+    }
+
     // MARK: Current page
 
     /// Called whenever the PDF scrolls or PDFKit reports another page.
@@ -193,7 +204,7 @@ final class ReaderModel {
     // MARK: Back and forward
 
     private struct Place: Equatable {
-        let url: URL
+        var url: URL
         let pageIndex: Int
     }
 

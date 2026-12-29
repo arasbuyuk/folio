@@ -47,6 +47,7 @@ Reading
 - `FileMemory.swift`: last slide and recent PDFs; follows renamed files
 - `Highlighter.swift`, `HighlightColor.swift`, `HighlightsView.swift`
 - `FolderModel.swift`, `FolderView.swift`: the lectures folder
+- `Rename.swift`: renaming a PDF or folder, its note and the links to it
 
 Searching all lectures
 - `LibraryIndex.swift`: the text of every PDF and note, kept up to date
@@ -93,7 +94,11 @@ because everything in there is copied into the app.
 - **No App Sandbox**, because the folder sidebar and notes need normal file
   access.
 - **The folder is listed one level at a time** and read again when Folio comes
-  to the front. Nothing in it is moved or changed.
+  to the front. Names in it change only through
+  "Rename…".
+- **"Rename…" keeps everything together** (`Rename`): it renames a PDF with its
+  note, or neither, never replaces a file, and updates the links in all notes of
+  the lectures folder. Then each model's `didRename` swaps the paths it remembers.
 - **Notes are optional**: the panel is hidden until switched on, and
   `Lecture 03.md` is created only by "Start a Note". Edits save after a
   one-second pause. If another app changed the file meanwhile, Folio asks, or
@@ -102,8 +107,9 @@ because everything in there is copied into the app.
   and shown above the tray when their slide is on screen. The answer's own
   headings are made smaller, because the next `#` or `##` ends the section.
 - **Slide links are ordinary Markdown**: `[slide 14](Lecture%2003.pdf#page=14)`,
-  relative to the note, so other apps understand them. After a rename Folio
-  offers to update them, and to rename the note; it never does so by itself.
+  relative to the note, so other apps understand them. After a rename
+  in another app Folio offers to update them, and to rename the note; it never
+  does so by itself.
 - **Highlights go into the original PDF with no backup** (the owner's choice).
   Saving writes a new file, checks it and then swaps it in. It refuses if
   another app changed the PDF since it was opened, or if the PDF is protected.

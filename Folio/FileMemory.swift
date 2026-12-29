@@ -57,6 +57,19 @@ final class FileMemory {
         save()
     }
 
+    /// Call after Folio renames a PDF or a folder with PDFs in it.
+    func didRename(_ rename: Rename) {
+        for (path, record) in records where rename.path(path) != path {
+            var record = record
+            let newPath = rename.path(path)
+            record.formerPaths = [path] + (record.formerPaths ?? [])
+            record.bookmark = (try? URL(filePath: newPath).bookmarkData()) ?? record.bookmark
+            records[path] = nil
+            records[newPath] = record
+        }
+        save()
+    }
+
     func pageIndex(for url: URL) -> Int? { records[url.path]?.pageIndex }
 
     func setPageIndex(_ index: Int, for url: URL) {

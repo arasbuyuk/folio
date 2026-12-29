@@ -86,7 +86,7 @@ final class NoteModel {
         save()
     }
 
-    private static func noteURL(for pdf: URL) -> URL {
+    static func noteURL(for pdf: URL) -> URL {
         pdf.deletingPathExtension().appendingPathExtension("md")
     }
 
@@ -153,6 +153,9 @@ final class NoteModel {
         pendingInsertion = Insertion(
             text: SlideLink.markdown(pdf: pdf, slideNumber: reader.pageIndex + 1, noteFolder: folder))
     }
+
+    /// False if the last changes could not be saved.
+    var isSaved: Bool { !exists || text == savedText }
 
     func save() {
         saveTask?.cancel()

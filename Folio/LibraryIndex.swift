@@ -39,6 +39,19 @@ final class LibraryIndex {
         updateTask = Task { await readFolder() }
     }
 
+    /// Call after Folio renames a PDF or folder. Files keep the text already
+    /// read from them, because reading pictures of slides again takes long.
+    func didRename(_ rename: Rename) {
+        updateTask?.cancel()
+        files = Dictionary(files.values.map { file in
+            var file = file
+            file.path = rename.path(file.path)
+            return (file.path, file)
+        }, uniquingKeysWith: { first, _ in first })
+        save()
+        update(root: root)
+    }
+
     func waitUntilUpdated() async { await updateTask?.value }
 
     private func readFolder() async {

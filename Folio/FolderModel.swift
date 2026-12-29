@@ -1,13 +1,18 @@
 import AppKit
 
 /// The lectures folder shown in the sidebar. It is an ordinary folder on disk:
-/// Folio only lists it and never moves or changes anything in it.
+/// Folio lists it, and changes a name in it only when asked to.
 @Observable
 final class FolderModel {
     private(set) var root: URL?
     /// Goes up when the folder should be read again. Views that list files
     /// read it, so SwiftUI redraws them when it changes.
     private(set) var version = 0
+
+    /// The PDF or folder whose new name is being asked for.
+    var renaming: FolderItem?
+    /// The paths of the folders that are open in the list.
+    var expanded: Set<String> = []
 
     private static let rootKey = "folderPath"
 
@@ -30,6 +35,14 @@ final class FolderModel {
     }
 
     func refresh() { version += 1 }
+
+    func didRename(_ rename: Rename) {
+        expanded = Set(expanded.map(rename.path))
+        refresh()
+    }
+
+    /// Every note in the lectures folder.
+    var notes: [URL] { root.map { Self.files(in: $0, extensions: ["md"]) } ?? [] }
 
     /// Every file with one of these extensions in the folder and the folders
     /// inside it.
@@ -75,4 +88,6 @@ struct FolderItem: Identifiable {
     let url: URL
     let isFolder: Bool
     var id: String { url.path }
+    /// The name people see, without ".pdf".
+    var name: String { (isFolder ? url : url.deletingPathExtension()).lastPathComponent }
 }

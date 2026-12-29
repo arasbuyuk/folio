@@ -75,9 +75,10 @@ private struct FolderRows: View {
             if item.isFolder {
                 SubfolderRow(folder: folder, item: item)
             } else {
-                Label(item.url.deletingPathExtension().lastPathComponent, systemImage: "doc.richtext")
+                Label(item.name, systemImage: "doc.richtext")
                     .lineLimit(1)
                     .help(item.url.lastPathComponent)
+                    .contextMenu { RenameButton(folder: folder, item: item) }
                     .tag(item.id)
             }
         }
@@ -88,10 +89,15 @@ private struct SubfolderRow: View {
     let folder: FolderModel
     let item: FolderItem
     @Environment(PracticeModel.self) private var practice
-    @State private var isExpanded = false
+
+    private var isExpanded: Bool { folder.expanded.contains(item.id) }
+
+    private func setExpanded(_ isExpanded: Bool) {
+        if isExpanded { folder.expanded.insert(item.id) } else { folder.expanded.remove(item.id) }
+    }
 
     var body: some View {
-        DisclosureGroup(isExpanded: $isExpanded) {
+        DisclosureGroup(isExpanded: Binding { isExpanded } set: { setExpanded($0) }) {
             // Read the subfolder only once it is opened.
             if isExpanded {
                 FolderRows(folder: folder, items: folder.items(in: item.url) ?? [])
@@ -107,14 +113,28 @@ private struct SubfolderRow: View {
             } icon: {
                 Image(systemName: "folder")
             }
-            .contextMenu { FolderMenu(folder: item.url) }
+            .contextMenu {
+                RenameButton(folder: folder, item: item)
+                FolderMenu(folder: item.url)
+            }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
-            .onTapGesture { withAnimation { isExpanded.toggle() } }
+            .onTapGesture { withAnimation { setExpanded(!isExpanded) } }
             // On the label only: on the whole group, it would also stop
             // the PDFs inside from being chosen.
             .selectionDisabled()
         }
+    }
+}
+
+private struct RenameButton: View {
+    let folder: FolderModel
+    let item: FolderItem
+    @Environment(PracticeModel.self) private var practice
+
+    var body: some View {
+        // The cards of a running practice still have the old names.
+        Button("Rename…") { folder.renaming = item }.disabled(practice.isPracticing)
     }
 }
 

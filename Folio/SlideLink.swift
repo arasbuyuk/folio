@@ -26,14 +26,25 @@ enum SlideLink {
     /// `newNoteFolder` if the note itself moved as well.
     static func replacingLinks(in text: String, to old: URL, with new: URL,
                                noteFolder: URL, newNoteFolder: URL? = nil) -> String {
+        replacingLinks(in: text, noteFolder: noteFolder, newNoteFolder: newNoteFolder ?? noteFolder) { pdf in
+            pdf == old.standardizedFileURL ? new : nil
+        }
+    }
+
+    /// The same text with links changed to where `newLocation` says each PDF
+    /// is now. Links that still lead there stay exactly as written.
+    static func replacingLinks(in text: String, noteFolder: URL, newNoteFolder: URL,
+                               newLocation: (URL) -> URL?) -> String {
         var result = text as NSString
         // From the end, so that earlier positions stay correct.
         for link in links(in: text).reversed() {
             guard let target = target(of: link.address, noteFolder: noteFolder),
-                  target.pdf.standardizedFileURL == old.standardizedFileURL else { continue }
+                  let new = newLocation(target.pdf.standardizedFileURL),
+                  Self.target(of: link.address, noteFolder: newNoteFolder)?.pdf.standardizedFileURL.path != new.standardizedFileURL.path
+            else { continue }
             let fragment = link.address.firstIndex(of: "#").map { link.address[$0...] } ?? ""
             let position = result.range(of: "(\(link.address))", options: .backwards, range: link.range)
-            result = result.replacingCharacters(in: position, with: "(\(address(of: new, noteFolder: newNoteFolder ?? noteFolder))\(fragment))") as NSString
+            result = result.replacingCharacters(in: position, with: "(\(address(of: new, noteFolder: newNoteFolder))\(fragment))") as NSString
         }
         return result as String
     }

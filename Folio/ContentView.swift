@@ -19,6 +19,8 @@ struct ContentView: View {
     @State private var keys = KeyListener()
     /// What is typed in the dialog that asks for slide numbers.
     @State private var slideNumbers = ""
+    /// What is typed in the dialog that renames a PDF or folder.
+    @State private var newName = ""
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
@@ -157,6 +159,19 @@ struct ContentView: View {
         // The notes panel shows these messages, so it must not stay hidden.
         .onChange(of: note.hasConflict || note.errorMessage != nil) { _, needsPanel in
             if needsPanel { isNoteShown = true }
+        }
+        .alert(folder.renaming?.isFolder == true ? "Rename Folder" : "Rename PDF",
+               isPresented: isRenaming, presenting: folder.renaming) { item in
+            TextField("Name", text: $newName)
+            Button("Rename") { rename(item, to: newName) }
+            Button("Cancel", role: .cancel) {}
+        } message: { item in
+            Text(item.isFolder
+                ? "This renames the folder on your Mac. Links to its slides in your notes change too."
+                : "This renames the file on your Mac, and its note if it has one. Links to its slides in your notes change too.")
+        }
+        .onChange(of: folder.renaming?.id) {
+            if let item = folder.renaming { newName = item.name }
         }
         .onChange(of: note.pasting) { _, pasting in
             guard pasting != nil else { return }
@@ -390,6 +405,39 @@ struct ContentView: View {
             if note.hasConflict || note.errorMessage != nil { isNoteShown = true } else { isTrayShown = true }
         } else {
             addToNote(ClaudeAnswer.markdown(answer, pdfs: pdfs, noteFolder: folder))
+        }
+    }
+
+    private var isRenaming: Binding<Bool> {
+        Binding { folder.renaming != nil } set: { if !$0 { folder.renaming = nil } }
+    }
+
+    private func rename(_ item: FolderItem, to name: String) {
+        // Anything unsaved would be written under the old name later.
+        reader.saveHighlights()
+        note.save()
+        guard !reader.hasUnsavedHighlights, note.isSaved else {
+            if !note.isSaved { isNoteShown = true }
+            reader.errorMessage = reader.errorMessage ?? "Nothing was renamed, because your note could not be saved first."
+            return
+        }
+        // The PDF may be outside the lectures folder.
+        let notes = folder.notes + [note.url, item.isFolder ? nil : NoteModel.noteURL(for: item.url)].compactMap { $0 }
+        do {
+            guard let rename = try Rename.perform(item, to: name, notes: notes) else { return }
+            reader.didRename(rename)
+            tray.didRename(rename)
+            practice.didRename(rename)
+            folder.didRename(rename)
+            index.didRename(rename)
+            showNote()
+            // The open note may belong to another PDF and link to this one.
+            note.reloadIfChanged()
+            if !rename.failedNotes.isEmpty {
+                reader.errorMessage = "It was renamed, but the links in these notes could not be updated: \(rename.failedNotes.joined(separator: ", "))"
+            }
+        } catch {
+            reader.errorMessage = "Nothing was renamed. \(error.localizedDescription)"
         }
     }
 
