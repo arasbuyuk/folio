@@ -1,13 +1,13 @@
 import Foundation
 
-/// Prepares an answer copied from Claude for a note.
-enum ClaudeAnswer {
+/// Prepares an answer copied from an AI chat for a note.
+enum AIAnswer {
     /// The answer under its own heading, with "Lecture 03, slide 14" turned into
     /// a link. `pdfs` are the lectures it may name. If two have the same name,
     /// the first one counts. "Slide 14" alone means a slide of `current`.
     static func markdown(_ answer: String, current: URL? = nil, pdfs: [URL], noteFolder: URL, date: Date = .now) -> String {
         let text = prepared(answer, current: current, pdfs: pdfs, noteFolder: noteFolder)
-        return "## From Claude, \(date.formatted(date: .long, time: .omitted))\n\n\(text)\n"
+        return "## From AI, \(date.formatted(date: .long, time: .omitted))\n\n\(text)\n"
     }
 
     static func prepared(_ answer: String, current: URL?, pdfs: [URL], noteFolder: URL) -> String {
@@ -51,7 +51,7 @@ enum ClaudeAnswer {
         return result as String
     }
 
-    /// Claude's "copy" button on a block of text can include its ``` lines.
+    /// The "copy" button on a block of text can include its ``` lines.
     static func withoutCodeFence(_ text: String) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         var lines = trimmed.components(separatedBy: "\n")

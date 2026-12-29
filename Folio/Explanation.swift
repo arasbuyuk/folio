@@ -1,6 +1,6 @@
 import Foundation
 
-/// Claude's explanation of one slide. It is a section of the PDF's note:
+/// The AI's explanation of one slide. It is a section of the PDF's note:
 ///
 ///     ## Explanation of [slide 14](Lecture%2003.pdf#page=14)
 ///
@@ -16,10 +16,10 @@ struct Explanation: Equatable {
 
     private static let headingStart = "## Explanation of ["
 
-    /// The section for a new explanation, made from an answer copied from Claude.
+    /// The section for a new explanation, made from an answer copied from an AI chat.
     static func markdown(_ answer: String, slideNumber: Int, pdf: URL, pdfs: [URL], noteFolder: URL) -> String {
         let link = SlideLink.markdown(pdf: pdf, slideNumber: slideNumber, noteFolder: noteFolder)
-        let text = ClaudeAnswer.prepared(answer, current: pdf, pdfs: pdfs, noteFolder: noteFolder)
+        let text = AIAnswer.prepared(answer, current: pdf, pdfs: pdfs, noteFolder: noteFolder)
         return "## Explanation of \(link)\n\n\(tidied(text))\n"
     }
 
@@ -30,7 +30,7 @@ struct Explanation: Equatable {
         var parts: [(slideNumber: Int, lines: [String])] = []
         // What comes before the first heading stays with the first slide.
         var introduction: [String] = []
-        forEachLine(in: ClaudeAnswer.withoutCodeFence(answer)) { line, isCode in
+        forEachLine(in: AIAnswer.withoutCodeFence(answer)) { line, isCode in
             if !isCode, let number = slideNumber(inHeading: line), (1...max(slideCount, 1)).contains(number) {
                 parts.append((number, introduction + [line]))
                 introduction = []
@@ -47,7 +47,7 @@ struct Explanation: Equatable {
         }
         if parts.isEmpty { return [(currentSlide, answer)] }
         return parts.map { part in
-            // Claude often draws a line between two slides.
+            // AI chats often draw a line between two slides.
             var lines = part.lines
             while let last = lines.last?.trimmingCharacters(in: .whitespaces), last.isEmpty || last == "---" { lines.removeLast() }
             return (part.slideNumber, lines.joined(separator: "\n"))

@@ -76,7 +76,7 @@ struct NoteView: View {
             Spacer()
             Button("Paste Answer", systemImage: "doc.on.clipboard") { note.pasting = .answer }
                 .controlSize(.small)
-                .help("Add the answer you copied from Claude, with links to its slides (⇧⌘V)")
+                .help("Add the answer you copied from your AI chat, with links to its slides (⇧⌘V)")
             Button("Link to Slide \(reader.pageIndex + 1)", systemImage: "link") { note.insertLink(to: reader) }
                 .controlSize(.small)
                 .help("Insert a link to the current slide (⌘L)")

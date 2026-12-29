@@ -139,16 +139,17 @@ final class TrayModel {
 
     // MARK: Copying
 
-    /// Claude takes at most 20 files per chat, and looks at the pictures in a
-    /// PDF only if it has at most 100 pages.
+    /// AI apps limit how much they take: Claude 20 files per chat, Gemini 10 at
+    /// once. Claude looks at the pictures in a PDF only up to 100 pages.
     var hint: String? {
-        if slides.count > 100 { return "Claude sees only the text of a PDF with more than 100 pages." }
-        if slides.count > 20 { return "Claude takes 20 files per chat. Copy as one PDF instead." }
+        if slides.count > 100 { return "Some AI apps see only the text of a PDF with more than 100 pages." }
+        if slides.count > 20 { return "Most AI apps take at most 20 files. Copy as one PDF instead." }
+        if slides.count > 10 { return "Some AI apps take only 10 files at once. If yours does, copy as one PDF." }
         return nil
     }
 
     /// Copies the slides and a prompt, for a single paste. The prompt is a file
-    /// too, so more slides than Claude takes files go into one PDF.
+    /// too, so with 20 slides or more they go into one PDF.
     func copyAll(with prompt: String, to pasteboard: NSPasteboard = .general) {
         copyAll(asPDF: slides.count + 1 > 20, prompt: prompt, to: pasteboard)
     }

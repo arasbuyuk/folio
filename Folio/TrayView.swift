@@ -63,7 +63,7 @@ struct TrayView: View {
             }
             .menuStyle(.button)
             .disabled(tray.slides.isEmpty)
-            .help("Copy all slides together with “\(current.title)”, for one paste into Claude. The arrow offers your other prompts.")
+            .help("Copy all slides together with “\(current.title)”, for one paste into your AI chat. The arrow offers your other prompts.")
         }
     }
 
@@ -89,7 +89,7 @@ struct TrayView: View {
                 Button("Add Prompt…") { prompts.startEditing(addingNew: true) }
                 Button("Edit Prompts…") { prompts.startEditing() }
             }
-            .help("Paste the slides into Claude first, then the prompt")
+            .help("Paste the slides into your AI chat first, then the prompt")
             HStack {
                 Button("Clear") { tray.clear() }
                 Spacer()

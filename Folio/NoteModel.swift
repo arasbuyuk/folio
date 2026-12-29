@@ -24,7 +24,7 @@ final class NoteModel {
     /// Text the editor should insert at the cursor, such as a slide link.
     var pendingInsertion: Insertion?
     enum Paste { case answer, explanation }
-    /// What is about to be pasted from Claude: an answer for the end of the
+    /// What is about to be pasted from an AI chat: an answer for the end of the
     /// note, or an explanation of the current slide.
     var pasting: Paste?
     /// Text the editor should select and scroll to, after a search.

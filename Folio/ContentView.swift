@@ -12,7 +12,7 @@ struct ContentView: View {
     let practice: PracticeModel
     /// Nil unless this is the Folio in the Applications folder.
     var updater: Updater?
-    /// Where Claude's answers are pasted from. Tests use one of their own.
+    /// Where AI answers are pasted from. Tests use one of their own.
     var pasteboard = NSPasteboard.general
     @AppStorage("sidebarTab") private var sidebarTab = SidebarView.Tab.slides
     @State private var columns = NavigationSplitViewVisibility.all
@@ -127,6 +127,17 @@ struct ContentView: View {
                 try? await Task.sleep(for: .seconds(3))
             }
         }
+        .task {
+            while let updater, !Task.isCancelled {
+                await updater.checkOnline()
+                try? await Task.sleep(for: .seconds(6 * 60 * 60))
+            }
+        }
+        .alert("Updates", isPresented: Binding { updater?.message != nil } set: { if !$0 { updater?.message = nil } }) {
+            Button("OK") {}
+        } message: {
+            Text(updater?.message ?? "")
+        }
         // The tray draws slides from the file, so highlights appear once saved.
         .onChange(of: reader.saveCount) { tray.refresh() }
         .onChange(of: tray.slides.count) { old, new in if new > old { isTrayShown = true } }
@@ -233,7 +244,7 @@ struct ContentView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This creates “\(note.url?.lastPathComponent ?? "")” next to the PDF and adds the text you copied from Claude to it.")
+            Text("This creates “\(note.url?.lastPathComponent ?? "")” next to the PDF and adds the text you copied from your AI chat to it.")
         }
         .onChange(of: reader.slidePrompt) { _, prompt in
             if prompt != nil { slideNumbers = "" }
@@ -348,7 +359,7 @@ struct ContentView: View {
 
     // MARK: Explanations
 
-    /// What Claude said about the slide on screen. During practice it could
+    /// What the AI said about the slide on screen. During practice it could
     /// give the answer away, so it waits until the answer is shown.
     private var explanations: [Explanation] {
         practice.isPracticing && !practice.isRevealed ? [] : note.explanations(ofSlide: reader.pageIndex + 1)
@@ -482,7 +493,7 @@ struct ContentView: View {
         // Copied slides are files, and a file can also come with its name as text.
         guard pasteboard.types?.contains(.fileURL) != true,
               let answer = pasteboard.string(forType: .string), !answer.allSatisfy(\.isWhitespace) else {
-            reader.errorMessage = "Copy Claude’s answer first. There is no text from it on the clipboard."
+            reader.errorMessage = "Copy the answer from your AI chat first. There is no text from it on the clipboard."
             return
         }
         let others = index.files.values.filter { !$0.isNote }.map { URL(filePath: $0.path) }
@@ -497,7 +508,7 @@ struct ContentView: View {
             // The note's panel asks what to do if another app changed the file.
             if note.hasConflict || note.errorMessage != nil { isNoteShown = true } else { isTrayShown = true }
         } else {
-            addToNote(ClaudeAnswer.markdown(answer, current: current, pdfs: pdfs, noteFolder: folder))
+            addToNote(AIAnswer.markdown(answer, current: current, pdfs: pdfs, noteFolder: folder))
         }
     }
 

@@ -1,6 +1,6 @@
 import AppKit
 
-/// A ready-made request to paste into Claude after the slides.
+/// A ready-made request to paste into an AI chat after the slides.
 struct Prompt: Identifiable, Equatable {
     /// Only for lists on screen. It is not in the file.
     let id = UUID()

@@ -22,7 +22,7 @@ struct Card: Identifiable, Equatable {
         var cards: [Card] = []
         var question: String?
         var answer: String?
-        /// True inside a ``` block that isn't part of a card. Claude sometimes
+        /// True inside a ``` block that isn't part of a card. AI chats sometimes
         /// puts all the cards in one.
         var isInOuterBlock = false
 

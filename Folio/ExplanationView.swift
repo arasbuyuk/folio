@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Claude's explanations of the current slide, above the tray.
+/// The AI's explanations of the current slide, above the tray.
 struct ExplanationView: View {
     let explanations: [Explanation]
     let onEdit: (Explanation) -> Void
@@ -85,7 +85,7 @@ enum ExplanationFont: String, CaseIterable {
     }
 }
 
-/// Shows the Markdown that Claude's answers use most: headings, lists, bold
+/// Shows the Markdown that AI answers use most: headings, lists, bold
 /// text, links and code. Tables become one line per row.
 struct MarkdownText: View {
     let text: String

@@ -173,7 +173,7 @@ final class PracticeModel {
     var summary: String {
         let all = cards(in: sessionNote)
         if all.isEmpty {
-            return "There are no cards yet. Write “Q:” and “A:” lines in a note, or ask Claude with the “Make Cards” prompt and paste its answer into your note."
+            return "There are no cards yet. Write “Q:” and “A:” lines in a note, or use the “Make Cards” prompt in your AI chat and paste the answer into your note."
         }
         var text = gradedCount == 0 ? "Nothing is due." : "\(gradedCount) card\(gradedCount == 1 ? "" : "s") done, \(wrongCount) wrong."
         if let next = all.map(daysUntilDue).filter({ $0 > 0 }).min() {

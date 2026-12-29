@@ -32,6 +32,11 @@ struct FolioApp: App {
         }
         .defaultSize(width: 1200, height: 780)
         .commands {
+            if let updater = Updater.forInstalledApp, OnlineUpdates.standard != nil {
+                CommandGroup(after: .appInfo) {
+                    Button("Check for Updates…") { Task { await updater.checkOnline(isAsked: true) } }
+                }
+            }
             CommandGroup(replacing: .newItem) {
                 Button("Open…") { reader.showOpenPanel() }
                     .keyboardShortcut("o")
@@ -54,10 +59,10 @@ struct FolioApp: App {
                 Button("Copy All Slides as Images") { tray.copyAll() }
                     .keyboardShortcut("c", modifiers: [.command, .shift])
                     .disabled(tray.slides.isEmpty)
-                Button("Paste Claude’s Answer into Note") { note.pasting = .answer }
+                Button("Paste AI Answer into Note") { note.pasting = .answer }
                     .keyboardShortcut("v", modifiers: [.command, .shift])
                     .disabled(reader.document == nil)
-                Button("Save Claude’s Explanation to Its Slide (E)") { note.pasting = .explanation }
+                Button("Save AI Explanation to Its Slide (E)") { note.pasting = .explanation }
                     .keyboardShortcut("v", modifiers: [.command, .option])
                     .disabled(reader.document == nil)
                 Button("Add Slides to Tray…") { reader.slidePrompt = .addToTray }

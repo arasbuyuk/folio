@@ -15,7 +15,7 @@ nonisolated struct Slide: Identifiable, Codable, Equatable {
     var url: URL { URL(filePath: path) }
     var number: Int { pageIndex + 1 }
     var lectureName: String { url.deletingPathExtension().lastPathComponent }
-    /// How prompts ask Claude to name a slide, so that Folio can turn it into a
+    /// How prompts ask the AI to name a slide, so that Folio can turn it into a
     /// link when you paste the answer.
     var label: String { "\(lectureName), slide \(number)" }
 

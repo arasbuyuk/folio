@@ -1,7 +1,7 @@
 import SwiftUI
 import Testing
 
-struct ClaudeTests {
+struct AnswerTests {
     let folder = URL(filePath: "/Users/someone/Lectures", directoryHint: .isDirectory)
 
     @Test func linksNamedSlides() {
@@ -11,7 +11,7 @@ struct ClaudeTests {
         Pointers: C++ (intro), slide 3. Unknown: Lecture 12, slide 5.
         Already: [Lecture 1, slide 2](Lecture%201.pdf#page=2)
         """
-        #expect(ClaudeAnswer.linkingSlides(in: answer, pdfs: pdfs, noteFolder: folder) == """
+        #expect(AIAnswer.linkingSlides(in: answer, pdfs: pdfs, noteFolder: folder) == """
         Sorting ([Lecture 1, slide 14](Lecture%201.pdf#page=14)) and more: [lecture 1 extra, slides 2–4](Lecture%201%20extra.pdf#page=2).
         Pointers: [C++ (intro), slide 3](Week%202/C++%20%28intro%29.pdf#page=3). Unknown: Lecture 12, slide 5.
         Already: [Lecture 1, slide 2](Lecture%201.pdf#page=2)
@@ -26,21 +26,21 @@ struct ClaudeTests {
         As on slide 20 (see slides 3-4). *12_Rational - slide 22*
         Unknown: Lecture 12, slide 5 and Lecture 12 - slide 6 and Lecture 12 slide 7. Landslide 8.
         """
-        #expect(ClaudeAnswer.linkingSlides(in: answer, current: pdf, pdfs: [pdf], noteFolder: folder) == """
+        #expect(AIAnswer.linkingSlides(in: answer, current: pdf, pdfs: [pdf], noteFolder: folder) == """
         ### [Slide 21](12_Rational.pdf#page=21): Utility
         - [Slide 9](12_Rational.pdf#page=9)
         As on [slide 20](12_Rational.pdf#page=20) (see [slides 3-4](12_Rational.pdf#page=3)). *[12_Rational - slide 22](12_Rational.pdf#page=22)*
         Unknown: Lecture 12, slide 5 and Lecture 12 - slide 6 and Lecture 12 slide 7. Landslide 8.
         """)
-        #expect(ClaudeAnswer.linkingSlides(in: "Slide 2", current: pdf, pdfs: [], noteFolder: folder) == "[Slide 2](12_Rational.pdf#page=2)")
+        #expect(AIAnswer.linkingSlides(in: "Slide 2", current: pdf, pdfs: [], noteFolder: folder) == "[Slide 2](12_Rational.pdf#page=2)")
     }
 
     @Test func removesOneFenceAroundEverything() {
-        let text = ClaudeAnswer.markdown("```markdown\nQ: a\nA: b\n```", pdfs: [], noteFolder: folder)
-        #expect(text.hasPrefix("## From Claude, "))
+        let text = AIAnswer.markdown("```markdown\nQ: a\nA: b\n```", pdfs: [], noteFolder: folder)
+        #expect(text.hasPrefix("## From AI, "))
         #expect(text.hasSuffix("\n\nQ: a\nA: b\n"))
         let code = "```\nx\n```\nand\n```\ny\n```"
-        #expect(ClaudeAnswer.markdown(code, pdfs: [], noteFolder: folder).contains(code))
+        #expect(AIAnswer.markdown(code, pdfs: [], noteFolder: folder).contains(code))
     }
 
     @Test func promptsComeFromTheFileWhenThereIsOne() throws {
@@ -112,13 +112,13 @@ struct ClaudeTests {
         note.show(for: folder.makePDF("A.pdf"))
         note.start()
         note.text = "Mine"
-        note.append("## From Claude\n")
+        note.append("## From AI\n")
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: MarkdownEditor(note: note) { _ in })
         window.layoutIfNeeded()
         try await Task.sleep(for: .milliseconds(200))
-        #expect(note.text == "Mine\n\n## From Claude\n")
+        #expect(note.text == "Mine\n\n## From AI\n")
         #expect(note.pendingInsertion == nil)
     }
 }

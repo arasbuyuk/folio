@@ -36,10 +36,10 @@ struct HelpTopic: Identifiable {
     static let all: [HelpTopic] = [
         HelpTopic(title: "Getting Started", symbol: "sparkles", items: [
             Item("1. Open a lecture", "Drag a PDF into the window, or choose **File > Open…** in the menu bar.", keys: "⌘O"),
-            Item("2. Collect slides", "Press S on every slide you want to ask Claude about. It goes to the tray on the right.", keys: "S"),
+            Item("2. Collect slides", "Press S on every slide you want to ask your AI about. It goes to the tray on the right.", keys: "S"),
             Item("3. Copy them with a prompt", "Click the **Tray + …** button in the tray. It copies all slides and the prompt named on it."),
-            Item("4. Paste into Claude", "Paste once into your Claude chat and send it.", keys: "⌘V"),
-            Item("5. Save the explanation", "Copy Claude’s answer, come back to Folio and press E. Each part appears beside the slide it explains.", keys: "E"),
+            Item("4. Paste into your AI chat", "Paste once and send it. The AI app has to accept files.", keys: "⌘V"),
+            Item("5. Save the explanation", "Copy the answer, come back to Folio and press E. Each part appears beside the slide it explains.", keys: "E"),
         ]),
         HelpTopic(title: "Reading Slides", symbol: "doc.richtext", items: [
             Item("Turn pages", "Use the arrow keys, scroll, or click a slide in the left column. Hold an arrow key to keep going.", keys: "← →"),
@@ -68,9 +68,9 @@ struct HelpTopic: Identifiable {
             Item("Add part of a slide", "Press X and drag a box around it. Esc cancels.", keys: "X"),
             Item("Add several slides", "Type numbers such as 12-18, 20.", keys: "⇧⌘S"),
             Item("Change the order", "Drag the slides up or down. The cross on a slide removes it, and **Clear** empties the tray."),
-            Item("Copy the tray with a prompt", "Click **Tray + …**. Its arrow offers your other prompts, and Folio remembers the one you choose. The prompt arrives in Claude as a file called Prompt.txt. If Claude needs text to send, type something short such as “follow Prompt.txt”."),
-            Item("Copy only the slides", "**Copy All** copies one picture per slide. Its arrow offers one PDF instead, which is better for more than 20 slides, because Claude takes 20 files per chat.", keys: "⇧⌘C  ⌥⌘C"),
-            Item("Slide labels", "Every copied slide has a line under it, such as “Lecture 03, slide 14”, so that Claude can name the slide."),
+            Item("Copy the tray with a prompt", "Click **Tray + …**. Its arrow offers your other prompts, and Folio remembers the one you choose. The prompt arrives in your AI chat as a file called Prompt.txt. If the chat needs text to send, type something short such as “follow Prompt.txt”."),
+            Item("Copy only the slides", "**Copy All** copies one picture per slide. Its arrow offers one PDF instead, which is better for more than 20 slides, because AI apps limit the number of files. Some take only 10 at once.", keys: "⇧⌘C  ⌥⌘C"),
+            Item("Slide labels", "Every copied slide has a line under it, such as “Lecture 03, slide 14”, so that the AI can name the slide."),
             Item("Make room", "Beside an explanation, click the **Tray** bar to close or open the tray. The button at the top right hides the whole column."),
         ]),
         HelpTopic(title: "Prompts", symbol: "text.quote", items: [
@@ -79,8 +79,8 @@ struct HelpTopic: Identifiable {
             Item("Change your prompts", "**Copy a Prompt > Edit Prompts…** shows all of them. You can change, delete or drag them. Nothing changes until you save."),
             Item("Include your note", "Write {note} in a prompt where your note for the open lecture should go."),
         ]),
-        HelpTopic(title: "Claude’s Explanations", symbol: "text.bubble", items: [
-            Item("Save an explanation", "Copy Claude’s answer and press E. If it has headings such as “Slide 14: Merging”, each part goes to its own slide. Otherwise all of it goes to the slide on screen.", keys: "E"),
+        HelpTopic(title: "AI Explanations", symbol: "text.bubble", items: [
+            Item("Save an explanation", "Copy the answer from your AI chat and press E. If it has headings such as “Slide 14: Merging”, each part goes to its own slide. Otherwise all of it goes to the slide on screen.", keys: "E"),
             Item("Read it", "It appears on the right whenever its slide is on screen, and the slide shrinks to stay fully visible. The exam part of an answer is shown at its last slide."),
             Item("Change text size and font", "Click the letters above the explanation."),
             Item("Edit or remove it", "Click the three dots above the explanation. It is saved in the lecture’s note, so you edit it there."),
@@ -89,11 +89,11 @@ struct HelpTopic: Identifiable {
         HelpTopic(title: "Notes", symbol: "square.and.pencil", items: [
             Item("Show the note", "Notes are optional. The panel opens below the slides, and **Start a Note** makes a text file next to the PDF. It saves by itself while you type.", keys: "⇧⌘N"),
             Item("Link to a slide", "Puts a link to the current slide where the cursor is.", keys: "⌘L"),
-            Item("Paste Claude’s answer", "Adds the answer you copied to the end of the note. Slides it mentions become links.", keys: "⇧⌘V"),
+            Item("Paste an AI answer", "Adds the answer you copied to the end of the note. Slides it mentions become links.", keys: "⇧⌘V"),
             Item("Use other apps", "Notes are Markdown files, so apps such as Obsidian can open them. If both apps changed a note, Folio asks which version to keep."),
         ]),
         HelpTopic(title: "Practice", symbol: "graduationcap", items: [
-            Item("Make cards", "Use the **Make Cards** prompt and paste Claude’s answer into your note. You can also write cards yourself: a line that starts with “Q:” and below it a line that starts with “A:”."),
+            Item("Make cards", "Use the **Make Cards** prompt and paste the answer into your note. You can also write cards yourself: a line that starts with “Q:” and below it a line that starts with “A:”."),
             Item("Practice", "Click the graduation cap at the top, for this lecture or for all. It is filled when cards are due.", keys: "⌘R  ⇧⌘R"),
             Item("Answer a card", "Answer in your head, press Space, then grade yourself: 1 for wrong, 2 for hard, 3 for easy. Esc stops.", keys: "Space  1  2  3"),
             Item("When cards return", "Wrong cards return in the same session and the next day. Easy ones wait longer each time."),
@@ -102,6 +102,8 @@ struct HelpTopic: Identifiable {
         HelpTopic(title: "Updates", symbol: "arrow.down.circle", items: [
             Item("Install an update", "When a new version is ready, a blue **Update** button appears at the top. It saves your work and opens Folio again at the same slide."),
             Item("Update later", "You can ignore the button. The new version is then installed when you quit Folio."),
-        ]),
+        ] + (OnlineUpdates.standard == nil ? [] : [
+            Item("Where updates come from", "Folio looks for a new version when it opens and a few times a day. **Folio > Check for Updates…** looks right away. It installs only versions signed by the maker of Folio."),
+        ])),
     ]
 }

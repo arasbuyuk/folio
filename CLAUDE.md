@@ -1,7 +1,7 @@
 # Folio
 
 A native macOS app for reading lecture slides (PDFs) and collecting slides to
-paste into Claude, with notes and practice cards. Swift, SwiftUI and PDFKit.
+paste into an AI chat, with notes and practice cards. Swift, SwiftUI and PDFKit.
 Briefly explain important decisions to the owner.
 
 ## Rules
@@ -42,7 +42,8 @@ Window
 - `ContentView.swift`: window layout, toolbar, keys, dialogs, drag and drop
 - `KeyListener.swift`: single keys (S, H, X, E, 1-3, arrows, Space, Escape)
 - `DividerGrip.swift`: a wider area for dragging the lines between panels
-- `Updater.swift`: swaps in a newer Folio that `install.sh` left on this Mac
+- `Updater.swift`: swaps in a newer Folio that waits on this Mac
+- `OnlineUpdates.swift`: finds, checks and downloads new versions from GitHub
 - `HelpTopics.swift`, `HelpView.swift`: the help window and its text
 - `SidebarView.swift`: left column, switches between the views below
 
@@ -59,14 +60,14 @@ Searching all lectures
 - `TextReader.swift`: reads that text in the background, also from pictures
 - `TextSearch.swift`, `SearchView.swift`: matching, and the results
 
-Tray and Claude
+Tray and AI chats
 - `Slide.swift`, `TrayModel.swift`, `TrayView.swift`: the tray
 - `SlideExporter.swift`: PNGs or one PDF, clipboard, cleanup
 - `SnipView.swift`: dragging a box around part of a slide
 - `Prompts.swift`, `PromptsEditor.swift`: the prompts, their file, and the window
   for editing them
-- `ClaudeAnswer.swift`: turns "Lecture 03, slide 14" in an answer into a link
-- `Explanation.swift`, `ExplanationView.swift`: Claude's text about one slide
+- `AIAnswer.swift`: turns "Lecture 03, slide 14" in an answer into a link
+- `Explanation.swift`, `ExplanationView.swift`: the AI's text about one slide
 
 Notes and practice
 - `NoteModel.swift`, `NoteView.swift`, `MarkdownEditor.swift`: the note
@@ -90,6 +91,8 @@ because everything in there is copied into the app.
 - **The tray saves paths and page numbers, never images**, so thumbnails follow
   highlights and moved PDFs. It spans several PDFs. Duplicates are detected by
   file path, page and snipped area.
+- **The app says "AI", never the name of one**, because people use different ones.
+  Limits differ too; those of Claude count, and hints mention the others.
 - **Slide numbers are page positions in the PDF**, not printed numbers.
 - **Copy all** writes PNGs to a new folder under the temporary directory and
   puts the file URLs on the clipboard. They must outlive the copy, or pasting
@@ -141,7 +144,7 @@ because everything in there is copied into the app.
 - **The search index is a copy in Caches** and can be deleted at any time. Text
   recognition runs on the Mac with Apple's Vision; nothing is sent anywhere.
 - **Search ignores capitals and accents, and treats Turkish "ı" as "i".**
-- **Labels under copied slides, the prompts and `ClaudeAnswer` all use the same
+- **Labels under copied slides, the prompts and `AIAnswer` all use the same
   form**, "Lecture 03, slide 14". Change them together. The explaining prompt
   leaves the name out (the owner's choice), so "Slide 14" alone is linked to the
   open PDF.
@@ -155,7 +158,17 @@ because everything in there is copied into the app.
   question, so rewording a question makes a new card.
 - **A wrong card returns in the same session and the next day**, whatever the
   second try. With an exam date, gaps are at most half the days left.
-- **Updates come only from this Mac.** `install.sh` never replaces an open
+- **Releases are on GitHub** (`arasbuyuk/folio`). `./scripts/release.sh 1.1
+  "What is new"` makes the files, and `--publish` puts them online: only when the
+  owner says so. Friends download `Folio.dmg`; installed copies read
+  `release.json` and download `Folio.zip`.
+- **Every release is signed with the owner's own key**, kept outside the
+  repository in `~/Library/Application Support/Folio Release`. Folio refuses
+  anything else. The key can never change after the first release.
+- **Folio isn't notarized by Apple** (the owner's choice: it costs 99 USD a year).
+  People have to allow it once in System Settings; `scripts/install-guide.txt`
+  explains how. Updates don't need that, because Folio downloads them itself.
+- **`install.sh` is for this Mac only.** It never replaces an open
   Folio. It leaves the new version in
   `~/Library/Application Support/Folio/Update.noindex`. The Update button saves
   everything, swaps the app and opens it again; it refuses if something can't be
