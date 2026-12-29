@@ -18,6 +18,23 @@ struct ClaudeTests {
         """)
     }
 
+    @Test func linksSlidesWithoutALectureName() {
+        let pdf = folder.appending(path: "12_Rational.pdf")
+        let answer = """
+        ### Slide 21: Utility
+        - Slide 9
+        As on slide 20 (see slides 3-4). *12_Rational - slide 22*
+        Unknown: Lecture 12, slide 5 and Lecture 12 - slide 6 and Lecture 12 slide 7. Landslide 8.
+        """
+        #expect(ClaudeAnswer.linkingSlides(in: answer, current: pdf, pdfs: [pdf], noteFolder: folder) == """
+        ### [Slide 21](12_Rational.pdf#page=21): Utility
+        - [Slide 9](12_Rational.pdf#page=9)
+        As on [slide 20](12_Rational.pdf#page=20) (see [slides 3-4](12_Rational.pdf#page=3)). *[12_Rational - slide 22](12_Rational.pdf#page=22)*
+        Unknown: Lecture 12, slide 5 and Lecture 12 - slide 6 and Lecture 12 slide 7. Landslide 8.
+        """)
+        #expect(ClaudeAnswer.linkingSlides(in: "Slide 2", current: pdf, pdfs: [], noteFolder: folder) == "[Slide 2](12_Rational.pdf#page=2)")
+    }
+
     @Test func removesOneFenceAroundEverything() {
         let text = ClaudeAnswer.markdown("```markdown\nQ: a\nA: b\n```", pdfs: [], noteFolder: folder)
         #expect(text.hasPrefix("## From Claude, "))
@@ -30,7 +47,7 @@ struct ClaudeTests {
         let folder = try TestFolder()
         let file = folder.url.appending(path: "Prompts.md")
         let store = PromptStore(file: file)
-        #expect(store.prompts.map(\.title) == ["Explain Simply", "Find the Gaps in My Notes", "Write Exam Questions", "Make Cards"])
+        #expect(store.prompts.map(\.title) == ["Explain So I Understand", "Find the Gaps in My Notes", "Write Exam Questions", "Make Cards"])
         #expect(!FileManager.default.fileExists(atPath: file.path))
 
         try Data("Intro\n\n## Mine\n\nCheck: {note}\n\n## Empty\n".utf8).write(to: file)

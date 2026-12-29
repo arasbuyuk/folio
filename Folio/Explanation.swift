@@ -19,7 +19,7 @@ struct Explanation: Equatable {
     /// The section for a new explanation, made from an answer copied from Claude.
     static func markdown(_ answer: String, slideNumber: Int, pdf: URL, pdfs: [URL], noteFolder: URL) -> String {
         let link = SlideLink.markdown(pdf: pdf, slideNumber: slideNumber, noteFolder: noteFolder)
-        let text = ClaudeAnswer.prepared(answer, pdfs: pdfs, noteFolder: noteFolder)
+        let text = ClaudeAnswer.prepared(answer, current: pdf, pdfs: pdfs, noteFolder: noteFolder)
         return "## Explanation of \(link)\n\n\(tidied(text))\n"
     }
 

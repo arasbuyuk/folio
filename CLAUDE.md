@@ -120,7 +120,9 @@ because everything in there is copied into the app.
   recognition runs on the Mac with Apple's Vision; nothing is sent anywhere.
 - **Search ignores capitals and accents, and treats Turkish "ı" as "i".**
 - **Labels in the exported PDF, the prompts and `ClaudeAnswer` all use the same
-  form**, "Lecture 03, slide 14". Change them together.
+  form**, "Lecture 03, slide 14". Change them together. The explaining prompt
+  leaves the name out (the owner's choice), so "Slide 14" alone is linked to the
+  open PDF.
 - **Cards are `Q:` and `A:` lines in notes.** Code between ``` lines stays exactly
   as written. The schedule is kept in
   `~/Library/Application Support/Folio/practice.json` and finds a card by its

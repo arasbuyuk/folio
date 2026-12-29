@@ -404,7 +404,7 @@ struct ContentView: View {
             // The note's panel asks what to do if another app changed the file.
             if note.hasConflict || note.errorMessage != nil { isNoteShown = true } else { isTrayShown = true }
         } else {
-            addToNote(ClaudeAnswer.markdown(answer, pdfs: pdfs, noteFolder: folder))
+            addToNote(ClaudeAnswer.markdown(answer, current: current, pdfs: pdfs, noteFolder: folder))
         }
     }
 

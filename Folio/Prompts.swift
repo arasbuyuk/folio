@@ -61,15 +61,29 @@ final class PromptStore {
     delete them or add your own. {note} is replaced with your note for the open \
     lecture. Folio reads this file again when you come back to it.
 
-    ## Explain Simply
+    ## Explain So I Understand
 
-    Explain these slides to me as if I'm new to the topic. Start with the main \
-    idea in two sentences, then go through the parts I need to understand, with a \
-    small example where it helps.
+    Teach me these slides. I'm seeing the topic for the first time and want to understand everything on them well enough to explain it to someone else. Don't just summarize or repeat the slides.
 
-    After each point, name the slide it comes from, written exactly like the label \
-    under the slide, for example: Lecture 03, slide 14. If something isn't on the \
-    slides, say so.
+    Go through the slides one by one, in order. Start each explanation with the slide's number and topic as a heading, exactly like this:
+
+    ### Slide 14: Stable sorting
+
+    Take the number from the file name or from the label under the slide. Don't write the name of the lecture, and don't comment on file names or labels. If you mention another slide, write only "slide 12".
+
+    For each slide:
+
+    1. Start with the problem: what are we trying to do, and why do we need this? Connect it to the slide before.
+    2. Give the idea in everyday words first, with a picture or comparison if it helps. Only then show the formula, definition or code.
+    3. Explain every technical word and every symbol when it first appears, also the ones the slide takes for granted. Go through formulas part by part and code line by line, and read diagrams and tables with me.
+    4. Say why it works, not only what it does. Don't skip steps. If a step seems obvious, still say in one sentence why it follows.
+    5. Work through a small example with real numbers, one step at a time, showing where each number comes from. If the slide has numbers, show how to get one of them, or say what is missing to calculate it.
+    6. Point out what is easy to mix up or get wrong.
+    7. End with one question I should be able to answer now. Don't give the answer.
+
+    Use short sentences and plain words, but don't leave anything out to keep it short. A title or overview slide needs only a sentence or two. If you add something that isn't on the slides, say so briefly. Write formulas as plain text, such as U(s) = max Q(s, a), not as LaTeX.
+
+    If this gets too long for one answer, stop after a finished slide and tell me to write "continue".
 
     ## Find the Gaps in My Notes
 
