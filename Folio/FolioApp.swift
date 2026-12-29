@@ -26,7 +26,8 @@ struct FolioApp: App {
     var body: some Scene {
         // `Window` (not `WindowGroup`) means there is exactly one window.
         Window("Folio", id: "main") {
-            ContentView(reader: reader, tray: tray, folder: folder, note: note, index: index, prompts: prompts, practice: practice)
+            ContentView(reader: reader, tray: tray, folder: folder, note: note, index: index, prompts: prompts, practice: practice,
+                        updater: .forInstalledApp)
                 .onAppear { reader.openLast() }
         }
         .defaultSize(width: 1200, height: 780)

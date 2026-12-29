@@ -28,7 +28,8 @@ Run the tests with Cmd+U, or:
 Keep build output in `build.noindex`: macOS search skips folders with that
 ending, so only the installed Folio shows up there.
 
-`./scripts/install.sh` builds Folio and puts it in the Applications folder.
+`./scripts/install.sh` builds Folio and puts it in the Applications folder. Run
+it after finishing a change. If Folio is open, it shows an Update button instead.
 
 Every file in `Folio/` is part of the app automatically (the project uses a
 synchronized folder), so adding a Swift file needs no project change.
@@ -39,6 +40,7 @@ Window
 - `FolioApp.swift`: launch, the single window, menu commands
 - `ContentView.swift`: window layout, toolbar, keys, dialogs, drag and drop
 - `KeyListener.swift`: single keys (S, H, X, E, 1-3, arrows, Space, Escape)
+- `Updater.swift`: swaps in a newer Folio that `install.sh` left on this Mac
 - `SidebarView.swift`: left column, switches between the views below
 
 Reading
@@ -139,5 +141,10 @@ because everything in there is copied into the app.
   question, so rewording a question makes a new card.
 - **A wrong card returns in the same session and the next day**, whatever the
   second try. With an exam date, gaps are at most half the days left.
+- **Updates come only from this Mac.** `install.sh` never replaces an open
+  Folio. It leaves the new version in
+  `~/Library/Application Support/Folio/Update.noindex`. The Update button saves
+  everything, swaps the app and opens it again; it refuses if something can't be
+  saved. Quitting swaps it too. Copies started from Xcode never update.
 - **The test target compiles the app's files itself** (all except
   `FolioApp.swift`), so tests never start Folio or touch its settings.

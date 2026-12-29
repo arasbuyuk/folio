@@ -10,6 +10,8 @@ struct ContentView: View {
     let index: LibraryIndex
     let prompts: PromptStore
     let practice: PracticeModel
+    /// Nil unless this is the Folio in the Applications folder.
+    var updater: Updater?
     /// Where Claude's answers are pasted from. Tests use one of their own.
     var pasteboard = NSPasteboard.general
     @AppStorage("sidebarTab") private var sidebarTab = SidebarView.Tab.slides
@@ -113,6 +115,16 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
             note.finish()
             reader.saveHighlights()
+            // Quitting is a good moment too. If this fails, the button is
+            // still there next time.
+            updater?.check()
+            if updater?.isReady == true { try? updater?.install() }
+        }
+        .task {
+            while let updater, !Task.isCancelled {
+                updater.check()
+                try? await Task.sleep(for: .seconds(3))
+            }
         }
         // The tray draws slides from the file, so highlights appear once saved.
         .onChange(of: reader.saveCount) { tray.refresh() }
@@ -483,10 +495,7 @@ struct ContentView: View {
 
     private func rename(_ item: FolderItem, to name: String) {
         // Anything unsaved would be written under the old name later.
-        reader.saveHighlights()
-        note.save()
-        guard !reader.hasUnsavedHighlights, note.isSaved else {
-            if !note.isSaved { isNoteShown = true }
+        guard saveEverything() else {
             reader.errorMessage = reader.errorMessage ?? "Nothing was renamed, because your note could not be saved first."
             return
         }
@@ -510,6 +519,28 @@ struct ContentView: View {
         }
     }
 
+    /// Returns false if something could not be saved, and shows the note if it
+    /// was that.
+    private func saveEverything() -> Bool {
+        reader.saveHighlights()
+        note.save()
+        if !note.isSaved { isNoteShown = true }
+        return !reader.hasUnsavedHighlights && note.isSaved
+    }
+
+    private func installUpdate() {
+        guard saveEverything() else {
+            reader.errorMessage = reader.errorMessage ?? "Folio was not updated, because your note could not be saved first."
+            return
+        }
+        do {
+            try updater?.install()
+            try updater?.reopen()
+        } catch {
+            reader.errorMessage = "Folio could not be updated. \(error.localizedDescription)"
+        }
+    }
+
     private var isPrompting: Binding<Bool> {
         Binding { reader.slidePrompt != nil } set: { isShown in
             if !isShown { reader.slidePrompt = nil }
@@ -527,6 +558,15 @@ struct ContentView: View {
                 .help("Back to where you were before the last jump (⌘[)")
             Button("Forward", systemImage: "chevron.forward") { reader.goForward() }
                 .disabled(!reader.canGoForward)
+        }
+        if updater?.isReady == true {
+            ToolbarItem(placement: .navigation) {
+                Button("Update", systemImage: "arrow.down.circle") { installUpdate() }
+                    .labelStyle(.titleAndIcon)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(practice.isPracticing)
+                    .help("A new version of Folio is ready. This saves your work, and opens Folio again at this slide.")
+            }
         }
         ToolbarItemGroup {
             // Clicking highlights in the last color; holding or clicking the
