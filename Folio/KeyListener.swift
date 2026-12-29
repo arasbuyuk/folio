@@ -1,6 +1,6 @@
 import AppKit
 
-/// Handles the reader's single-key shortcuts: S, left arrow and right arrow.
+/// Handles the reader's single-key shortcuts: S, H, left arrow and right arrow.
 ///
 /// A "local monitor" sees each key press before the window does. Returning
 /// `nil` uses up the key press; returning the event passes it on as usual.
@@ -10,6 +10,7 @@ final class KeyListener {
     func start(
         for view: NSView,
         onAddSlide: @escaping () -> Void,
+        onHighlight: @escaping () -> Void,
         onPreviousSlide: @escaping () -> Void,
         onNextSlide: @escaping () -> Void
     ) {
@@ -23,13 +24,15 @@ final class KeyListener {
                   !(window.firstResponder is NSText)
             else { return event }
 
-            // Holding an arrow key keeps moving; holding S adds only once.
+            // Holding an arrow key keeps moving; holding S or H acts only once.
             if event.specialKey == .leftArrow {
                 onPreviousSlide()
             } else if event.specialKey == .rightArrow {
                 onNextSlide()
             } else if event.charactersIgnoringModifiers?.lowercased() == "s" {
                 if !event.isARepeat { onAddSlide() }
+            } else if event.charactersIgnoringModifiers?.lowercased() == "h" {
+                if !event.isARepeat { onHighlight() }
             } else {
                 return event
             }

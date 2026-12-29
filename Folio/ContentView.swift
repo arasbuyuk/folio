@@ -56,6 +56,7 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
             note.finish()
+            reader.saveHighlights()
         }
         .onChange(of: reader.document?.documentURL) { _, url in note.show(for: url) }
         .dropDestination(for: URL.self) { urls, _ in
@@ -66,6 +67,7 @@ struct ContentView: View {
         .onAppear {
             keys.start(for: reader.pdfView,
                        onAddSlide: addCurrentSlide,
+                       onHighlight: reader.toggleHighlight,
                        onPreviousSlide: reader.showPreviousSlide,
                        onNextSlide: reader.showNextSlide)
         }
@@ -116,6 +118,9 @@ struct ContentView: View {
             Button("Zoom In", systemImage: "plus.magnifyingglass") { reader.zoomIn() }
         }
         ToolbarItemGroup {
+            Button("Highlight", systemImage: "highlighter") { reader.toggleHighlight() }
+                .disabled(reader.document == nil)
+                .help("Highlight the selected text, or remove its highlight (H)")
             Button(action: addCurrentSlide) {
                 Label(isCurrentSlideInTray ? "In Tray" : "Add Slide",
                       systemImage: isCurrentSlideInTray ? "checkmark" : "plus")

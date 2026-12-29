@@ -20,6 +20,12 @@ final class ReaderModel {
     /// The text that `matches` belongs to, so Return knows if it is up to date.
     private var searchedText = ""
 
+    /// The file's date when Folio last read or wrote it, to notice changes made
+    /// by other apps.
+    private var fileDate: Date?
+    private var hasUnsavedHighlights = false
+    private var saveTask: Task<Void, Never>?
+
     /// PDFKit's viewer keeps its own page, zoom and scroll position. The model
     /// owns it so buttons and menus can talk to it directly.
     let pdfView: PDFView
@@ -56,6 +62,8 @@ final class ReaderModel {
             showSlide(at: slideNumber - 1)
             return
         }
+        saveHighlights()
+        let newFileDate = Highlighter.modificationDate(of: url)
         guard let newDocument = PDFDocument(url: url) else {
             errorMessage = "“\(url.lastPathComponent)” could not be opened as a PDF."
             return
@@ -67,6 +75,8 @@ final class ReaderModel {
         searchText = ""
         clearMatches()
         document = newDocument
+        fileDate = newFileDate
+        hasUnsavedHighlights = false
         pdfView.document = newDocument
         pdfView.autoScales = true
         showSlide(at: min(max(startPage, 0), newDocument.pageCount - 1))
@@ -113,6 +123,41 @@ final class ReaderModel {
 
     func focusPDF() {
         pdfView.window?.makeFirstResponder(pdfView)
+    }
+
+    // MARK: Highlights
+
+    /// Highlights the selected text, or removes the highlight it touches.
+    func toggleHighlight() {
+        guard let document, let selection = pdfView.currentSelection else { return }
+        guard !document.isEncrypted, document.allowsCommenting else {
+            errorMessage = "This PDF is protected, so highlights can't be saved in it."
+            return
+        }
+        Highlighter.toggle(selection)
+        pdfView.clearSelection()
+        selection.pages.forEach(pdfView.annotationsChanged(on:))
+        hasUnsavedHighlights = true
+
+        // Saving a big PDF takes a moment, so wait for a pause in highlighting.
+        saveTask?.cancel()
+        saveTask = Task {
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { saveHighlights() }
+        }
+    }
+
+    /// Also called before another PDF opens and when Folio quits.
+    func saveHighlights() {
+        saveTask?.cancel()
+        guard hasUnsavedHighlights, let document, let url = document.documentURL else { return }
+        do {
+            try Highlighter.save(document, to: url, lastKnownDate: fileDate)
+            fileDate = Highlighter.modificationDate(of: url)
+            hasUnsavedHighlights = false
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     // MARK: Zoom
