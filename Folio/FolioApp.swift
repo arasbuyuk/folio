@@ -29,6 +29,7 @@ struct FolioApp: App {
             ContentView(reader: reader, tray: tray, folder: folder, note: note, index: index, prompts: prompts, practice: practice)
                 .onAppear { reader.openLast() }
         }
+        .defaultSize(width: 1200, height: 780)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Open…") { reader.showOpenPanel() }

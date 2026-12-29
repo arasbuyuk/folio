@@ -342,10 +342,6 @@ struct ContentView: View {
                 .disabled(!reader.canGoForward)
         }
         ToolbarItemGroup {
-            Button("Zoom Out", systemImage: "minus.magnifyingglass") { reader.zoomOut() }
-            Button("Zoom In", systemImage: "plus.magnifyingglass") { reader.zoomIn() }
-        }
-        ToolbarItemGroup {
             // Clicking highlights in the last color; holding or clicking the
             // arrow offers the others.
             Menu {
@@ -383,6 +379,12 @@ struct ContentView: View {
             Button("Show or Hide Notes", systemImage: "square.and.pencil") { isNoteShown.toggle() }
                 .help("Show or hide the note for this PDF")
             Button("Show or Hide Tray", systemImage: "sidebar.trailing") { isTrayShown.toggle() }
+        }
+        // Last, because a small window hides the last buttons first, and zooming
+        // also works with a trackpad.
+        ToolbarItemGroup {
+            Button("Zoom Out", systemImage: "minus.magnifyingglass") { reader.zoomOut() }
+            Button("Zoom In", systemImage: "plus.magnifyingglass") { reader.zoomIn() }
         }
     }
 }

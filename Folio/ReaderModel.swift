@@ -44,7 +44,10 @@ final class ReaderModel {
     let memory: FileMemory
 
     /// The slide last jumped to. See `updatePageIndex`.
-    private var jumpTarget: PDFPage?
+    private var jumpTarget: PDFPage? {
+        get { (pdfView as? ReaderPDFView)?.jumpTarget }
+        set { (pdfView as? ReaderPDFView)?.jumpTarget = newValue }
+    }
 
     init(memory: FileMemory) {
         self.memory = memory
@@ -125,7 +128,7 @@ final class ReaderModel {
     func updatePageIndex() {
         guard let document else { return }
         if let target = jumpTarget, !isFullyVisible(target) { jumpTarget = nil }
-        guard let page = jumpTarget ?? pdfView.currentPage, page.document === document else { return }
+        guard let page = pdfView.currentPage, page.document === document else { return }
         let index = document.index(for: page)
         if index != pageIndex { pageIndex = index }
         if let url = document.documentURL { memory.setPageIndex(index, for: url) }
@@ -141,12 +144,18 @@ final class ReaderModel {
     func showNextSlide() { showSlide(at: pageIndex + 1) }
     func showPreviousSlide() { showSlide(at: pageIndex - 1) }
 
+    private func jump(to page: PDFPage) {
+        pdfView.go(to: page)
+        jumpTarget = page
+        // Tells the thumbnail list to look at the current page again.
+        NotificationCenter.default.post(name: .PDFViewPageChanged, object: pdfView)
+    }
+
     /// Does nothing if there is no such slide.
     private func showSlide(at index: Int) {
         guard let document, (0..<document.pageCount).contains(index),
               let page = document.page(at: index) else { return }
-        jumpTarget = page
-        pdfView.go(to: page)
+        jump(to: page)
         updatePageIndex()
     }
 
@@ -361,8 +370,7 @@ final class ReaderModel {
         guard let page = match.pages.first else { return }
         // Show the whole slide, not just the line that matched. When zoomed in,
         // the match can still be out of view, so then scroll to it.
-        jumpTarget = page
-        pdfView.go(to: page)
+        jump(to: page)
         updatePageIndex()
         let matchFrame = pdfView.convert(match.bounds(for: page), from: page)
         if !pdfView.bounds.contains(matchFrame) { pdfView.go(to: match) }

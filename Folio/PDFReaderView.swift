@@ -14,6 +14,18 @@ struct PDFReaderView: NSViewRepresentable {
 /// that has focus, so highlights never mix with typing in the search field or
 /// a note.
 final class ReaderPDFView: PDFView {
+    /// Counts as the current page while it is set. The thumbnail list asks for
+    /// `currentPage` too, so it marks the same slide.
+    var jumpTarget: PDFPage?
+    override var currentPage: PDFPage? { jumpTarget ?? super.currentPage }
+
+    /// PDFKit compares with the current page while moving, so it needs its own
+    /// answer then.
+    override func go(to page: PDFPage) {
+        jumpTarget = nil
+        super.go(to: page)
+    }
+
     /// Runs just before a link inside the PDF is followed.
     var onFollowLink: () -> Void = {}
 
