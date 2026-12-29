@@ -58,6 +58,14 @@ struct ReaderTests {
 }
 
 extension ReaderTests {
+    @Test func marksOnlyTheCurrentSlide() {
+        reader.open(folder.makePDF("A.pdf") { _ in "Quick sort" }, slideNumber: 2)
+        reader.mark("sort quick")
+        #expect(reader.pdfView.highlightedSelections?.count == 2)
+        reader.mark("quick sort")
+        #expect(reader.pdfView.highlightedSelections?.count == 1)
+    }
+
     @Test func backReturnsToWhereYouWere() {
         let a = folder.makePDF("A.pdf", slides: 10), b = folder.makePDF("B.pdf")
         reader.open(a)

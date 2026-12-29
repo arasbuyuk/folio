@@ -7,6 +7,9 @@ struct ContentView: View {
     let tray: TrayModel
     let folder: FolderModel
     let note: NoteModel
+    let index: LibraryIndex
+    @AppStorage("sidebarTab") private var sidebarTab = SidebarView.Tab.slides
+    @State private var columns = NavigationSplitViewVisibility.all
     @State private var isTrayShown = true
     @AppStorage("showsNotes") private var isNoteShown = false
     @State private var keys = KeyListener()
@@ -14,8 +17,8 @@ struct ContentView: View {
     @State private var slideNumbers = ""
 
     var body: some View {
-        NavigationSplitView {
-            SidebarView(reader: reader, folder: folder)
+        NavigationSplitView(columnVisibility: $columns) {
+            SidebarView(reader: reader, folder: folder, index: index, onOpenResult: open)
                 .navigationSplitViewColumnWidth(min: 170, ideal: 210, max: 400)
         } detail: {
             VSplitView {
@@ -62,6 +65,7 @@ struct ContentView: View {
             folder.refresh()
             tray.refresh()
             note.reloadIfChanged()
+            index.update(root: folder.root)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
             note.finish()
@@ -69,9 +73,12 @@ struct ContentView: View {
         }
         // The tray draws slides from the file, so highlights appear once saved.
         .onChange(of: reader.saveCount) { tray.refresh() }
-        .onChange(of: reader.document?.documentURL) { _, url in 
-            note.show(for: url, formerPaths: url.map(reader.memory.formerPaths) ?? [])
+        .onChange(of: folder.root, initial: true) { index.update(root: folder.root) }
+        .onChange(of: index.focusRequests) {
+            columns = .all
+            sidebarTab = .search
         }
+        .onChange(of: reader.document?.documentURL, initial: true) { showNote() }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first(where: { $0.pathExtension.lowercased() == "pdf" }) else { return false }
             reader.open(url)
@@ -107,6 +114,32 @@ struct ContentView: View {
         guard let document = reader.document, let slide = reader.currentSlide else { return }
         tray.add([slide], from: document)
         isTrayShown = true
+    }
+
+    /// Switches to the note of the open PDF.
+    private func showNote() {
+        let url = reader.document?.documentURL
+        note.show(for: url, formerPaths: url.map(reader.memory.formerPaths) ?? [])
+    }
+
+    /// Opens a result of searching all lectures.
+    private func open(_ result: SearchResult) {
+        let url = URL(filePath: result.path)
+        if let number = result.slideNumber {
+            reader.open(url, slideNumber: number)
+            reader.mark(index.answeredQuery)
+            return
+        }
+        let pdf = url.deletingPathExtension().appendingPathExtension("pdf")
+        if FileManager.default.fileExists(atPath: pdf.path) {
+            reader.open(pdf)
+            isNoteShown = true
+            showNote()
+            note.pendingSearch = result.line
+        } else {
+            // A Markdown file that doesn't belong to a PDF.
+            NSWorkspace.shared.open(url)
+        }
     }
 
     /// Answers the dialog that asks for slide numbers.

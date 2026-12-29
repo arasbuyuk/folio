@@ -7,6 +7,7 @@ struct FolioApp: App {
     @State private var tray: TrayModel
     @State private var folder = FolderModel()
     @State private var note = NoteModel()
+    @State private var index = LibraryIndex()
     @AppStorage("showsNotes") private var isNoteShown = false
 
     init() {
@@ -23,7 +24,7 @@ struct FolioApp: App {
     var body: some Scene {
         // `Window` (not `WindowGroup`) means there is exactly one window.
         Window("Folio", id: "main") {
-            ContentView(reader: reader, tray: tray, folder: folder, note: note)
+            ContentView(reader: reader, tray: tray, folder: folder, note: note, index: index)
                 .onAppear { reader.openLast() }
         }
         .commands {
@@ -63,6 +64,8 @@ struct FolioApp: App {
                 Button("Insert Link to Slide") { note.insertLink(to: reader) }
                     .keyboardShortcut("l")
                     .disabled(!isNoteShown || !note.exists)
+                Button("Search All Lectures") { index.requestFocus() }
+                    .keyboardShortcut("f", modifiers: [.command, .shift])
                 Button("Find") { reader.isSearching = true }
                     .keyboardShortcut("f")
                 Button("Find Next") { reader.showNextMatch() }

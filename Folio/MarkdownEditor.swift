@@ -33,6 +33,17 @@ struct MarkdownEditor: NSViewRepresentable {
             // Undo must not bring back text from another PDF's note.
             context.coordinator.undoManager.removeAllActions()
         }
+        if let line = note.pendingSearch {
+            Task {
+                guard note.pendingSearch == line else { return }
+                note.pendingSearch = nil
+                let range = (textView.string as NSString).range(of: line)
+                guard range.location != NSNotFound else { return }
+                textView.setSelectedRange(range)
+                textView.scrollRangeToVisible(range)
+                textView.showFindIndicator(for: range)
+            }
+        }
         if let insertion = note.pendingInsertion {
             // Wait until SwiftUI is done updating before changing the model.
             Task {

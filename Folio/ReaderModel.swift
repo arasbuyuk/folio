@@ -28,6 +28,7 @@ final class ReaderModel {
     private(set) var matchIndex = 0
     /// The text that `matches` belongs to, so Return knows if it is up to date.
     private var searchedText = ""
+    private static let matchColor = NSColor.systemYellow.withAlphaComponent(0.5)
 
     /// The file's date when Folio last read or wrote it, to notice changes made
     /// by other apps.
@@ -272,7 +273,7 @@ final class ReaderModel {
         guard let document, !searchText.isEmpty else { return }
 
         matches = document.findString(searchText, withOptions: [.caseInsensitive, .diacriticInsensitive])
-        for match in matches { match.color = .systemYellow.withAlphaComponent(0.5) }
+        for match in matches { match.color = Self.matchColor }
         pdfView.highlightedSelections = matches
 
         // Start from the page being read rather than jumping to the beginning.
@@ -280,6 +281,20 @@ final class ReaderModel {
             match.pages.first.map { document.index(for: $0) >= pageIndex } ?? false
         } ?? 0
         showMatch()
+    }
+
+    /// Colors a phrase on the current slide, or its words if the phrase isn't
+    /// there. Used after searching all lectures.
+    func mark(_ query: String) {
+        guard let document, let page = document.page(at: pageIndex) else { return }
+        clearMatches()
+        func find(_ text: String) -> [PDFSelection] {
+            document.findString(text, withOptions: [.caseInsensitive, .diacriticInsensitive]).filter { $0.pages.contains(page) }
+        }
+        var found = find(query)
+        if found.isEmpty { found = query.split(separator: " ").flatMap { find(String($0)) } }
+        for match in found { match.color = Self.matchColor }
+        pdfView.highlightedSelections = found
     }
 
     func showNextMatch() { moveMatch(by: 1) }

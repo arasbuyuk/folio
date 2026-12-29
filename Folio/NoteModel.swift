@@ -23,6 +23,8 @@ final class NoteModel {
 
     /// Text the editor should insert at the cursor, such as a slide link.
     var pendingInsertion: String?
+    /// Text the editor should select and scroll to, after a search.
+    var pendingSearch: String?
 
     /// The file's contents when Folio last read or wrote it.
     private var savedText = ""
@@ -30,11 +32,13 @@ final class NoteModel {
 
     /// Switches to the note belonging to another PDF, saving the current one.
     func show(for pdf: URL?, formerPaths: [String] = []) {
+        guard pdf != self.pdf else { return }
         finish()
         self.pdf = pdf
         url = pdf.map(Self.noteURL)
         hasConflict = false
         pendingInsertion = nil
+        pendingSearch = nil
         readFile()
         findEarlierNote(formerPaths)
     }

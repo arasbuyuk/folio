@@ -40,6 +40,7 @@ struct NoteTests {
         try Data("x".utf8).write(to: oldNote)
         folder.makePDF("A.pdf")
         try FileManager.default.removeItem(at: folder.url.appending(path: "B.md"))
+        note.show(for: nil)
         note.show(for: new, formerPaths: [old.path])
         #expect(note.earlierNote == nil)
     }
