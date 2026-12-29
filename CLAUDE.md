@@ -29,7 +29,7 @@ synchronized folder), so adding a Swift file needs no project change.
 - `ReaderModel.swift`: the open PDF, current page, search, last-page memory
 - `PDFReaderView.swift`, `ThumbnailsView.swift`: wrappers around PDFKit views
 - `Slide.swift`, `TrayModel.swift`, `TrayView.swift`: the tray
-- `SlideKeyListener.swift`: the S key
+- `KeyListener.swift`: the S and left/right arrow keys
 - `SlideExporter.swift`: PNG rendering, clipboard, cleanup
 
 ## Decisions
@@ -37,8 +37,8 @@ synchronized folder), so adding a Swift file needs no project change.
 - **`ReaderModel` owns the `PDFView`.** PDFKit's viewer is an AppKit view that
   keeps its own state (page, zoom, selection). The model talks to it directly
   instead of copying that state into SwiftUI.
-- **S is a local key event monitor, not a menu shortcut**, so it can be
-  ignored while a text field has focus.
+- **S and the arrow keys use a local key event monitor, not menu shortcuts**,
+  so they can be ignored while a text field has focus.
 - **The tray holds a PDF and page number per slide**, and spans several PDFs.
   Duplicates are detected by file path and page. It is not saved on quit.
 - **Slide numbers are page positions in the PDF**, not printed numbers.

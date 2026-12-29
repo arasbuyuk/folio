@@ -83,6 +83,16 @@ final class ReaderModel {
         }
     }
 
+    func showNextSlide() { moveSlide(by: 1) }
+    func showPreviousSlide() { moveSlide(by: -1) }
+
+    private func moveSlide(by step: Int) {
+        guard let document, (0..<document.pageCount).contains(pageIndex + step),
+              let page = document.page(at: pageIndex + step) else { return }
+        pdfView.go(to: page)
+        pageDidChange()
+    }
+
     /// The slide on screen, ready to go into the tray.
     var currentSlide: Slide? {
         document.flatMap { Slide(document: $0, pageIndex: pageIndex) }

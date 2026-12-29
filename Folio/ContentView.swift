@@ -6,7 +6,7 @@ struct ContentView: View {
     @Bindable var reader: ReaderModel
     let tray: TrayModel
     @State private var isTrayShown = true
-    @State private var slideKey = SlideKeyListener()
+    @State private var keys = KeyListener()
 
     var body: some View {
         NavigationSplitView {
@@ -43,7 +43,12 @@ struct ContentView: View {
             reader.open(url)
             return true
         }
-        .onAppear { slideKey.start(for: reader.pdfView, action: addCurrentSlide) }
+        .onAppear {
+            keys.start(for: reader.pdfView,
+                       onAddSlide: addCurrentSlide,
+                       onPreviousSlide: reader.showPreviousSlide,
+                       onNextSlide: reader.showNextSlide)
+        }
         .alert("Something went wrong", isPresented: hasError) {
             Button("OK") {}
         } message: {
