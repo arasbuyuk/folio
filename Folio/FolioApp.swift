@@ -56,7 +56,7 @@ struct FolioApp: App {
                 Button("Paste Claude’s Answer into Note") { note.pasting = .answer }
                     .keyboardShortcut("v", modifiers: [.command, .shift])
                     .disabled(reader.document == nil)
-                Button("Save Claude’s Explanation to This Slide (E)") { note.pasting = .explanation }
+                Button("Save Claude’s Explanation to Its Slide (E)") { note.pasting = .explanation }
                     .keyboardShortcut("v", modifiers: [.command, .option])
                     .disabled(reader.document == nil)
                 Button("Add Slides to Tray…") { reader.slidePrompt = .addToTray }

@@ -23,6 +23,42 @@ struct Explanation: Equatable {
         return "## Explanation of \(link)\n\n\(tidied(text))\n"
     }
 
+    /// Splits an answer about several slides at headings such as
+    /// "### Slide 21: Utility". Without such a heading, all of it belongs to
+    /// `currentSlide`.
+    static func parts(of answer: String, currentSlide: Int, slideCount: Int) -> [(slideNumber: Int, text: String)] {
+        var parts: [(slideNumber: Int, lines: [String])] = []
+        // What comes before the first heading stays with the first slide.
+        var introduction: [String] = []
+        forEachLine(in: ClaudeAnswer.withoutCodeFence(answer)) { line, isCode in
+            if !isCode, let number = slideNumber(inHeading: line), (1...max(slideCount, 1)).contains(number) {
+                parts.append((number, introduction + [line]))
+                introduction = []
+            } else if parts.isEmpty {
+                introduction.append(line)
+            } else {
+                parts[parts.count - 1].lines.append(line)
+            }
+        }
+        if parts.isEmpty { return [(currentSlide, answer)] }
+        return parts.map { part in
+            // Claude often draws a line between two slides.
+            var lines = part.lines
+            while let last = lines.last?.trimmingCharacters(in: .whitespaces), last.isEmpty || last == "---" { lines.removeLast() }
+            return (part.slideNumber, lines.joined(separator: "\n"))
+        }
+    }
+
+    /// 21 for "### Slide 21: Utility". Copied by hand, the heading may have lost
+    /// its "###", so then the number has to be followed by a colon, a dash or
+    /// nothing: "Slide 21 shows…" is a sentence.
+    private static func slideNumber(inHeading line: String) -> Int? {
+        let line = line.trimmingCharacters(in: .whitespaces)
+        let match = line.firstMatch(of: /^#{1,6} +\**slides? +(\d{1,4})\b/.ignoresCase())
+            ?? line.firstMatch(of: /^\**slides? +(\d{1,4})(?: *[-–] *\d{1,4})?\**(?: *:| +[-–—] |$)/.ignoresCase())
+        return match.flatMap { Int($0.output.1) }
+    }
+
     /// Text that is safe inside a section: no heading may end it early, and an
     /// unfinished ``` block must not swallow the rest of the note.
     static func tidied(_ text: String) -> String {

@@ -52,7 +52,7 @@ enum ClaudeAnswer {
     }
 
     /// Claude's "copy" button on a block of text can include its ``` lines.
-    private static func withoutCodeFence(_ text: String) -> String {
+    static func withoutCodeFence(_ text: String) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         var lines = trimmed.components(separatedBy: "\n")
         guard lines.count > 2, lines[0].hasPrefix("```"), lines[lines.count - 1] == "```",

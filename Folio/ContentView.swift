@@ -400,7 +400,12 @@ struct ContentView: View {
         let others = index.files.values.filter { !$0.isNote }.map { URL(filePath: $0.path) }
         let pdfs = [current] + tray.slides.map(\.url) + others.sorted { $0.path < $1.path }
         if pasting == .explanation {
-            note.addExplanation(Explanation.markdown(answer, slideNumber: reader.pageIndex + 1, pdf: current, pdfs: pdfs, noteFolder: folder))
+            let parts = Explanation.parts(of: answer, currentSlide: reader.pageIndex + 1, slideCount: reader.document?.pageCount ?? 1)
+            for part in parts {
+                note.addExplanation(Explanation.markdown(part.text, slideNumber: part.slideNumber, pdf: current, pdfs: pdfs, noteFolder: folder))
+            }
+            // Show where it went, if that isn't the slide on screen.
+            if !parts.contains(where: { $0.slideNumber == reader.pageIndex + 1 }) { reader.goToSlide(parts[0].slideNumber) }
             // The note's panel asks what to do if another app changed the file.
             if note.hasConflict || note.errorMessage != nil { isNoteShown = true } else { isTrayShown = true }
         } else {

@@ -121,6 +121,17 @@ struct WindowTests {
         await press("\u{F702}")
         #expect(reader.pageIndex == 0 && note.explanations(ofSlide: 1).isEmpty)
         await press("\u{F703}")
+        // An answer about several slides is shared out, and the first is shown.
+        pasteboard.clearContents()
+        pasteboard.setString("### Slide 4: A\nFour\n\n### Slide 5: B\nFive, see slide 4", forType: .string)
+        await press("e")
+        #expect(reader.pageIndex == 3 && note.explanations(ofSlide: 2).count == 1)
+        #expect(note.explanations(ofSlide: 4).count == 1)
+        #expect(note.explanations(ofSlide: 5).first?.text.hasSuffix("Five, see [slide 4](Lecture%2003.pdf#page=4)") == true)
+        await press("e")
+        #expect(note.explanations(ofSlide: 5).count == 1)
+        reader.goBack()
+        #expect(reader.pageIndex == 1)
         // Copied slides are files, not an explanation.
         pasteboard.clearContents()
         pasteboard.writeObjects([pdf as NSURL])

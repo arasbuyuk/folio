@@ -75,6 +75,19 @@ struct ExplanationTests {
         #expect(textView.selectedRange().length == 12)
     }
 
+    @Test func splitsAnAnswerAtItsSlideHeadings() {
+        func parts(_ answer: String) -> [String] {
+            Explanation.parts(of: answer, currentSlide: 7, slideCount: 30).map { "\($0.slideNumber)|\($0.text)" }
+        }
+        #expect(parts("Hello\n\n### Slide 21: Utility\nAs on slide 3.\n\n```\n# Slide 5\n```\n\n---\n\n## **Slide 22** Q\nSlide 23 shows more.\n### Slide 99: Not here\n")
+            == ["21|Hello\n\n### Slide 21: Utility\nAs on slide 3.\n\n```\n# Slide 5\n```",
+                "22|## **Slide 22** Q\nSlide 23 shows more.\n### Slide 99: Not here"])
+        // Selected and copied by hand, without the Markdown signs.
+        #expect(parts("Slide 1: A\nx\n**Slide 2 – B**\ny\nSlides 3-4\nz") == ["1|Slide 1: A\nx", "2|**Slide 2 – B**\ny", "3|Slides 3-4\nz"])
+        #expect(parts("```markdown\n### Slide 4\nx\n```") == ["4|### Slide 4\nx"])
+        #expect(parts("Because of slide 3.\n- Slide 4: no") == ["7|Because of slide 3.\n- Slide 4: no"])
+    }
+
     @Test func showsMarkdownSimply() {
         let text = MarkdownText.styled("### Title\n- **Bold** item\n| A | B |\n|---|---|\n| 1 | 2 |")
         #expect(String(text.characters) == "Title\n•  Bold item\nA  |  B\n1  |  2")
