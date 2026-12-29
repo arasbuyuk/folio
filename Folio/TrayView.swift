@@ -6,6 +6,8 @@ struct TrayView: View {
     /// The open lecture's note, for prompts that include it.
     let note: NoteModel
     let onShow: (Slide) -> Void
+    /// The name of the prompt last copied together with the tray.
+    @AppStorage("promptWithTray") private var promptWithTray = ""
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -48,6 +50,28 @@ struct TrayView: View {
         Button("Remove") { tray.remove(slide) }
     }
 
+    /// Clicking copies the tray with the prompt named on the button. The arrow
+    /// offers the others, and the one chosen there stays on the button.
+    @ViewBuilder private var copyWithPrompt: some View {
+        if let current = prompts.prompts.first(where: { $0.title == promptWithTray }) ?? prompts.prompts.first {
+            Menu(tray.justCopied == .slidesAndPrompt ? "Copied" : "Tray + \(current.title)") {
+                ForEach(prompts.prompts) { prompt in
+                    Button(prompt.title) { copyTray(with: prompt) }
+                }
+            } primaryAction: {
+                copyTray(with: current)
+            }
+            .menuStyle(.button)
+            .disabled(tray.slides.isEmpty)
+            .help("Copy all slides together with “\(current.title)”, for one paste into Claude. The arrow offers your other prompts.")
+        }
+    }
+
+    private func copyTray(with prompt: Prompt) {
+        promptWithTray = prompt.title
+        tray.copyAll(with: prompt.filledIn(note: note.text))
+    }
+
     private var footer: some View {
         VStack(spacing: 8) {
             if let hint = tray.hint {
@@ -56,6 +80,7 @@ struct TrayView: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            copyWithPrompt
             Menu("Copy a Prompt") {
                 ForEach(prompts.prompts) { prompt in
                     Button(prompt.title) { prompts.copy(prompt, note: note.text) }
@@ -68,7 +93,7 @@ struct TrayView: View {
             HStack {
                 Button("Clear") { tray.clear() }
                 Spacer()
-                Menu(tray.justCopied ? "Copied" : "Copy All") {
+                Menu(tray.justCopied == .slides ? "Copied" : "Copy All") {
                     Button("As Separate Images") { tray.copyAll() }
                     Button("As One PDF") { tray.copyAll(asPDF: true) }
                 } primaryAction: {

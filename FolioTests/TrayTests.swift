@@ -108,6 +108,29 @@ struct TrayTests {
         try FileManager.default.removeItem(at: files[0].deletingLastPathComponent())
     }
 
+    @Test func copiesTheTrayWithAPrompt() throws {
+        let (tray, _) = makeTray()
+        let url = folder.makePDF("Lecture 03.pdf", slides: 20)
+        try add([2, 0], of: url, to: tray)
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let prompt = Prompt(title: "Gaps", text: "Compare with:\n{note}").filledIn(note: "Größe")
+
+        tray.copyAll(with: prompt, to: pasteboard)
+        #expect(tray.errorMessage == nil && tray.justCopied == .slidesAndPrompt)
+        var files = try #require(pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL])
+        #expect(files.map(\.lastPathComponent) == ["01 - Lecture 03 - slide 3.png", "02 - Lecture 03 - slide 1.png", "Prompt.txt"])
+        #expect(try String(contentsOf: files[2], encoding: .utf8).hasSuffix("\n\nCompare with:\nGröße\n"))
+        try FileManager.default.removeItem(at: files[0].deletingLastPathComponent())
+
+        // Twenty slides and the prompt would be 21 files.
+        try add(Array(0..<20), of: url, to: tray)
+        tray.copyAll(with: prompt, to: pasteboard)
+        files = try #require(pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL])
+        #expect(files.map(\.lastPathComponent) == ["Lecture 03 - 20 slides.pdf", "Prompt.txt"])
+        try FileManager.default.removeItem(at: files[0].deletingLastPathComponent())
+    }
+
     @Test func copiesOnePDFWithLabels() throws {
         let (tray, _) = makeTray()
         let url = folder.makePDF("Lecture 03.pdf")

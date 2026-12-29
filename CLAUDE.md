@@ -88,6 +88,9 @@ because everything in there is copied into the app.
 - **Copy all** writes PNGs to a new folder under the temporary directory and
   puts the file URLs on the clipboard. They must outlive the copy, or pasting
   fails; launch removes only folders older than a day.
+- **Copying the tray with a prompt adds it as `Prompt.txt`**, because Safari
+  hides plain text from a website when the clipboard also holds files. With 20
+  or more slides they go into one PDF, since Claude takes 20 files per chat.
 - **Files are remembered by path plus a macOS bookmark** (`FileMemory`, in
   UserDefaults). The bookmark finds a PDF again after a rename. It follows one
   file on disk, so it is renewed after saving highlights replaces the file.

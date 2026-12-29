@@ -7,6 +7,11 @@ struct Prompt: Identifiable, Equatable {
     var title: String
     var text: String
 
+    /// The text with your note in place of `{note}`.
+    func filledIn(note: String) -> String {
+        text.replacing("{note}", with: note.isEmpty ? "(I have no notes for this lecture yet.)" : note)
+    }
+
     static func == (a: Prompt, b: Prompt) -> Bool { a.title == b.title && a.text == b.text }
 }
 
@@ -98,9 +103,8 @@ final class PromptStore {
 
     /// Puts a prompt on the clipboard. `{note}` in it becomes your note.
     func copy(_ prompt: Prompt, note: String, to pasteboard: NSPasteboard = .general) {
-        let note = note.isEmpty ? "(I have no notes for this lecture yet.)" : note
         pasteboard.clearContents()
-        pasteboard.setString(prompt.text.replacing("{note}", with: note), forType: .string)
+        pasteboard.setString(prompt.filledIn(note: note), forType: .string)
     }
 
     static func parse(_ text: String) -> [Prompt] {

@@ -32,7 +32,7 @@ enum SlideExporter {
 
     /// Writes one PNG per slide, each with a line that names it, then copies the file URLs, as Finder does when
     /// you copy several files. The files stay on disk: pasting reads them later.
-    static func copyImages(of items: [Item], to pasteboard: NSPasteboard = .general) throws {
+    static func copyImages(of items: [Item], prompt: String? = nil, to pasteboard: NSPasteboard = .general) throws {
         let folder = try makeFolder()
         var files: [URL] = []
         for (index, (slide, page)) in items.enumerated() {
@@ -44,13 +44,15 @@ enum SlideExporter {
             }
             files.append(file)
         }
+        if let prompt { files.append(try write(prompt, in: folder)) }
         try put(files, on: pasteboard)
     }
 
     /// Writes all slides into one PDF, each with a line that names it, and
     /// copies that file.
-    static func copyPDF(of items: [Item], to pasteboard: NSPasteboard = .general) throws {
-        let file = try makeFolder().appending(path: pdfName(for: items.map(\.slide)))
+    static func copyPDF(of items: [Item], prompt: String? = nil, to pasteboard: NSPasteboard = .general) throws {
+        let folder = try makeFolder()
+        let file = folder.appending(path: pdfName(for: items.map(\.slide)))
         guard let context = CGContext(file as CFURL, mediaBox: nil, nil) else { throw ExportError.cannotWrite }
         for (slide, page) in items {
             guard let page else { throw ExportError.cannotRender(slide) }
@@ -61,7 +63,7 @@ enum SlideExporter {
             context.endPage()
         }
         context.closePDF()
-        try put([file], on: pasteboard)
+        try put([file] + (prompt.map { [try write($0, in: folder)] } ?? []), on: pasteboard)
     }
 
     /// Called at launch. Recent files stay, because they may still be on the
@@ -120,6 +122,15 @@ enum SlideExporter {
         let folder = exportsFolder.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder
+    }
+
+    /// The prompt travels as a file next to the slides. Ordinary text can't go
+    /// along: Safari hides it from a website when files are pasted.
+    private static func write(_ prompt: String, in folder: URL) throws -> URL {
+        let file = folder.appending(path: "Prompt.txt")
+        let introduction = "This is my message. Please do what it says with the slides I attached.\n\n"
+        try Data((introduction + prompt + "\n").utf8).write(to: file)
+        return file
     }
 
     private static func put(_ files: [URL], on pasteboard: NSPasteboard) throws {

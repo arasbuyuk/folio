@@ -8,8 +8,9 @@ final class TrayModel {
     private(set) var slides: [Slide] = [] {
         didSet { if slides != oldValue { save() } }
     }
-    /// True for a moment after copying, so the button can confirm it.
-    private(set) var justCopied = false
+    enum Copy { case slides, slidesAndPrompt }
+    /// Set for a moment after copying, so the button can confirm it.
+    private(set) var justCopied: Copy?
     var errorMessage: String?
     /// Runs before reading the PDFs, so that the newest highlights are in them.
     @ObservationIgnored var saveHighlights: () -> Void = {}
@@ -146,21 +147,31 @@ final class TrayModel {
         return nil
     }
 
-    func copyAll(asPDF: Bool = false) {
+    /// Copies the slides and a prompt, for a single paste. The prompt is a file
+    /// too, so more slides than Claude takes files go into one PDF.
+    func copyAll(with prompt: String, to pasteboard: NSPasteboard = .general) {
+        copyAll(asPDF: slides.count + 1 > 20, prompt: prompt, to: pasteboard)
+    }
+
+    func copyAll(asPDF: Bool = false, prompt: String? = nil, to pasteboard: NSPasteboard = .general) {
         guard !slides.isEmpty else { return }
         saveHighlights()
         refresh()
         do {
             let items = slides.map { ($0, page(of: $0)) }
-            if asPDF { try SlideExporter.copyPDF(of: items) } else { try SlideExporter.copyImages(of: items) }
+            if asPDF {
+                try SlideExporter.copyPDF(of: items, prompt: prompt, to: pasteboard)
+            } else {
+                try SlideExporter.copyImages(of: items, prompt: prompt, to: pasteboard)
+            }
         } catch {
             errorMessage = error.localizedDescription
             return
         }
-        justCopied = true
+        justCopied = prompt == nil ? .slides : .slidesAndPrompt
         Task {
             try? await Task.sleep(for: .seconds(2))
-            justCopied = false
+            justCopied = nil
         }
     }
 }
