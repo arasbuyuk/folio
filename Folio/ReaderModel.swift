@@ -19,6 +19,8 @@ final class ReaderModel {
     var errorMessage: String?
     /// Goes up whenever highlights are written to the file.
     private(set) var saveCount = 0
+    /// Goes up whenever a highlight is added or removed.
+    private(set) var highlightChanges = 0
     /// The small dialog that asks for slide numbers, if it is open.
     var slidePrompt: SlidePrompt?
 
@@ -199,14 +201,30 @@ final class ReaderModel {
 
     // MARK: Highlights
 
-    /// Highlights the selected text, or removes the highlight it touches.
-    func toggleHighlight() {
+    /// The color that H and the toolbar button use: the last one chosen.
+    var highlightColor: HighlightColor {
+        get {
+            access(keyPath: \.highlightColor)
+            return UserDefaults.standard.string(forKey: "highlightColor").flatMap(HighlightColor.init) ?? .important
+        }
+        set {
+            // `@Observable` only watches stored values, so report this one.
+            withMutation(keyPath: \.highlightColor) {
+                UserDefaults.standard.set(newValue.rawValue, forKey: "highlightColor")
+            }
+        }
+    }
+
+    /// Highlights the selected text, or removes the highlight it touches. With
+    /// a color, a highlight in another color changes to it instead.
+    func toggleHighlight(in color: HighlightColor? = nil) {
+        if let color { highlightColor = color }
         guard let document, let selection = pdfView.currentSelection else { return }
         guard !document.isEncrypted, document.allowsCommenting else {
             errorMessage = "This PDF is protected, so highlights can't be saved in it."
             return
         }
-        guard let change = Highlighter.change(for: selection) else { return }
+        guard let change = Highlighter.change(for: selection, color: highlightColor, recolors: color != nil) else { return }
         apply(change)
         pdfView.clearSelection()
         // The toolbar button may have been clicked from the search field. With
@@ -216,7 +234,8 @@ final class ReaderModel {
 
     private func apply(_ change: Highlighter.Change) {
         change.apply()
-        change.highlights.forEach { pdfView.annotationsChanged(on: $0.page) }
+        change.pages.forEach { pdfView.annotationsChanged(on: $0) }
+        highlightChanges += 1
         hasUnsavedHighlights = true
 
         // Undoing runs this again with the opposite change. That registers the
@@ -237,7 +256,7 @@ final class ReaderModel {
 
     /// Moves to the slide an undo changed, so that it never happens unseen.
     private func showPage(of change: Highlighter.Change) {
-        guard let document, let page = change.highlights.first?.page, !pdfView.visiblePages.contains(page) else { return }
+        guard let document, let page = change.pages.first, !pdfView.visiblePages.contains(page) else { return }
         showSlide(at: document.index(for: page))
     }
 

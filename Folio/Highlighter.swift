@@ -17,33 +17,63 @@ enum Highlighter {
         }
     }
 
-    /// Highlights being added to or removed from their pages. Undoing a change
-    /// means applying its opposite.
-    struct Change {
-        let isAdding: Bool
-        let highlights: [(page: PDFPage, annotation: PDFAnnotation)]
+    typealias Mark = (page: PDFPage, annotation: PDFAnnotation)
 
-        var opposite: Change { Change(isAdding: !isAdding, highlights: highlights) }
+    /// Highlights being added to and removed from their pages. Changing a color
+    /// is both. Undoing a change means applying its opposite.
+    struct Change {
+        var added: [Mark] = []
+        var removed: [Mark] = []
+
+        var opposite: Change { Change(added: removed, removed: added) }
+        var pages: [PDFPage] { (added + removed).map(\.page) }
 
         func apply() {
-            for (page, annotation) in highlights {
-                if isAdding { page.addAnnotation(annotation) } else { page.removeAnnotation(annotation) }
-            }
+            for (page, annotation) in removed { page.removeAnnotation(annotation) }
+            for (page, annotation) in added { page.addAnnotation(annotation) }
         }
     }
 
-    /// The change that highlights the selected text, or that removes the
-    /// highlights it touches. Nil if there is nothing to highlight.
-    static func change(for selection: PDFSelection) -> Change? {
+    /// The change that highlights the selected text. If it touches highlights
+    /// already, they are removed, or get the new color when `recolors` is true
+    /// and they had another one. Nil if there is nothing to highlight.
+    static func change(for selection: PDFSelection, color: HighlightColor = .important, recolors: Bool = false) -> Change? {
         let touched = selection.pages.flatMap { page in
             highlights(on: page, touching: selection).map { (page: page, annotation: $0) }
         }
-        if !touched.isEmpty { return Change(isAdding: false, highlights: touched) }
-
-        let new = selection.pages.compactMap { page in
-            makeHighlight(on: page, for: selection).map { (page: page, annotation: $0) }
+        if !touched.isEmpty {
+            let hasOtherColor = touched.contains { HighlightColor(closestTo: $0.annotation.color) != color }
+            guard recolors, hasOtherColor else { return Change(removed: touched) }
+            let recolored = touched.map { page, old in
+                (page: page, annotation: makeHighlight(boxes: lineBoxes(of: old), color: color))
+            }
+            return Change(added: recolored, removed: touched)
         }
-        return new.isEmpty ? nil : Change(isAdding: true, highlights: new)
+
+        let new = selection.pages.compactMap { page -> Mark? in
+            let boxes = lineBoxes(of: selection, on: page)
+            return boxes.isEmpty ? nil : (page, makeHighlight(boxes: boxes, color: color))
+        }
+        return new.isEmpty ? nil : Change(added: new)
+    }
+
+    /// All highlights with their text, in slide order.
+    static func items(in document: PDFDocument) -> [HighlightItem] {
+        (0..<document.pageCount).flatMap { index -> [HighlightItem] in
+            guard let page = document.page(at: index) else { return [] }
+            return page.annotations.filter { $0.type == "Highlight" }
+                // From the top of the slide down. PDFs measure from the bottom.
+                .sorted { $0.bounds.maxY > $1.bounds.maxY }
+                .enumerated().map { position, annotation in
+                    // A bit smaller, so that the lines above and below stay out.
+                    let text = lineBoxes(of: annotation).compactMap {
+                        page.selection(for: $0.insetBy(dx: 0, dy: $0.height / 4))?.string
+                    }
+                    return HighlightItem(id: "\(index)-\(position)", slideNumber: index + 1,
+                                         color: HighlightColor(closestTo: annotation.color),
+                                         text: text.joined(separator: " "))
+                }
+        }
     }
 
     /// One box per line of selected text on this page.
@@ -77,13 +107,11 @@ enum Highlighter {
         }
     }
 
-    private static func makeHighlight(on page: PDFPage, for selection: PDFSelection) -> PDFAnnotation? {
-        let boxes = lineBoxes(of: selection, on: page)
-        guard let first = boxes.first else { return nil }
-        let bounds = boxes.dropFirst().reduce(first) { $0.union($1) }
+    private static func makeHighlight(boxes: [CGRect], color: HighlightColor) -> PDFAnnotation {
+        let bounds = boxes.reduce(CGRect.null) { $0.union($1) }
 
         let highlight = PDFAnnotation(bounds: bounds, forType: .highlight, withProperties: nil)
-        highlight.color = NSColor(red: 1, green: 0.85, blue: 0.2, alpha: 1)
+        highlight.color = color.color
         highlight.quadrilateralPoints = boxes.flatMap { box in
             let box = box.offsetBy(dx: -bounds.minX, dy: -bounds.minY)
             return [
@@ -116,5 +144,22 @@ enum Highlighter {
               let check = PDFDocument(url: newFile), check.pageCount == document.pageCount,
               (try? files.replaceItemAt(url, withItemAt: newFile)) != nil
         else { throw SaveError.cannotWrite(name) }
+    }
+}
+
+struct HighlightItem: Identifiable {
+    let id: String
+    let slideNumber: Int
+    let color: HighlightColor
+    let text: String
+
+    /// A list for a note, with a link to the slide on each line.
+    static func markdown(_ items: [HighlightItem], pdf: URL) -> String {
+        let lines = items.map { item in
+            let label = item.color == .important ? "" : "**\(item.color.name):** "
+            let link = SlideLink.markdown(pdf: pdf, slideNumber: item.slideNumber, noteFolder: pdf.deletingLastPathComponent())
+            return "- \(label)\(item.text) (\(link))"
+        }
+        return "## Highlights\n\n" + lines.joined(separator: "\n") + "\n"
     }
 }

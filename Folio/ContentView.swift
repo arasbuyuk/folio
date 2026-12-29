@@ -18,7 +18,8 @@ struct ContentView: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
-            SidebarView(reader: reader, folder: folder, index: index, onOpenResult: open)
+            SidebarView(reader: reader, folder: folder, index: index, note: note,
+                        onOpenResult: open, onAddToNote: addToNote)
                 .navigationSplitViewColumnWidth(min: 170, ideal: 210, max: 400)
         } detail: {
             VSplitView {
@@ -85,11 +86,7 @@ struct ContentView: View {
             return true
         }
         .onAppear {
-            keys.start(for: reader.pdfView,
-                       onAddSlide: addCurrentSlide,
-                       onHighlight: reader.toggleHighlight,
-                       onPreviousSlide: reader.showPreviousSlide,
-                       onNextSlide: reader.showNextSlide)
+            keys.start(for: reader.pdfView, onKey: handle)
         }
         .alert("Something went wrong", isPresented: hasError) {
             Button("OK") {}
@@ -108,6 +105,28 @@ struct ContentView: View {
             if prompt != nil { slideNumbers = "" }
         }
         .frame(minWidth: 900, minHeight: 560)
+    }
+
+    /// Handles a key pressed while reading. Returns whether it did something.
+    private func handle(_ key: KeyListener.Key, isRepeat: Bool) -> Bool {
+        // Holding an arrow key keeps moving; other keys act only once.
+        switch key {
+        case .left: reader.showPreviousSlide()
+        case .right: reader.showNextSlide()
+        case .character("s"): if !isRepeat { addCurrentSlide() }
+        case .character("h"): if !isRepeat { reader.toggleHighlight() }
+        case .character(let text):
+            guard let color = HighlightColor.allCases.first(where: { $0.key == text }) else { return false }
+            if !isRepeat { reader.toggleHighlight(in: color) }
+        default: return false
+        }
+        return true
+    }
+
+    /// Adds text to the end of the note and shows it.
+    private func addToNote(_ text: String) {
+        isNoteShown = true
+        note.append(text)
     }
 
     private func addCurrentSlide() {
@@ -205,9 +224,20 @@ struct ContentView: View {
             Button("Zoom In", systemImage: "plus.magnifyingglass") { reader.zoomIn() }
         }
         ToolbarItemGroup {
-            Button("Highlight", systemImage: "highlighter") { reader.toggleHighlight() }
-                .disabled(reader.document == nil)
-                .help("Highlight the selected text, or remove its highlight (H)")
+            // Clicking highlights in the last color; holding or clicking the
+            // arrow offers the others.
+            Menu {
+                ForEach(HighlightColor.allCases) { color in
+                    Button("\(color.name) (\(color.key))") { reader.toggleHighlight(in: color) }
+                }
+            } label: {
+                Label("Highlight", systemImage: "highlighter")
+                    .foregroundStyle(Color(nsColor: reader.highlightColor.color))
+            } primaryAction: {
+                reader.toggleHighlight()
+            }
+            .disabled(reader.document == nil)
+            .help("Highlight the selected text, or remove its highlight (H)")
             Button(action: addCurrentSlide) {
                 Label(isCurrentSlideInTray ? "In Tray" : "Add Slide",
                       systemImage: isCurrentSlideInTray ? "checkmark" : "plus")

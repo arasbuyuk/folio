@@ -22,7 +22,7 @@ final class NoteModel {
     private var earlierPDF: URL?
 
     /// Text the editor should insert at the cursor, such as a slide link.
-    var pendingInsertion: String?
+    var pendingInsertion: Insertion?
     /// Text the editor should select and scroll to, after a search.
     var pendingSearch: String?
 
@@ -97,10 +97,25 @@ final class NoteModel {
         }
     }
 
+    struct Insertion: Equatable {
+        let text: String
+        /// At the end of the note instead of at the cursor.
+        var isAtEnd = false
+    }
+
+    /// Adds text at the end of the note, after an empty line. It goes through
+    /// the editor, so Cmd+Z takes it out again.
+    func append(_ newText: String) {
+        guard exists else { return }
+        let gap = text.isEmpty || text.hasSuffix("\n\n") ? "" : text.hasSuffix("\n") ? "\n" : "\n\n"
+        pendingInsertion = Insertion(text: gap + newText, isAtEnd: true)
+    }
+
     /// Puts a link to the slide being read at the cursor.
     func insertLink(to reader: ReaderModel) {
         guard exists, let folder, let pdf = reader.document?.documentURL else { return }
-        pendingInsertion = SlideLink.markdown(pdf: pdf, slideNumber: reader.pageIndex + 1, noteFolder: folder)
+        pendingInsertion = Insertion(
+            text: SlideLink.markdown(pdf: pdf, slideNumber: reader.pageIndex + 1, noteFolder: folder))
     }
 
     func save() {

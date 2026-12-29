@@ -49,7 +49,9 @@ struct MarkdownEditor: NSViewRepresentable {
             Task {
                 guard note.pendingInsertion == insertion else { return }
                 note.pendingInsertion = nil
-                textView.insertText(insertion, replacementRange: textView.selectedRange())
+                let end = NSRange(location: (textView.string as NSString).length, length: 0)
+                textView.insertText(insertion.text, replacementRange: insertion.isAtEnd ? end : textView.selectedRange())
+                textView.scrollRangeToVisible(textView.selectedRange())
                 textView.window?.makeFirstResponder(textView)
             }
         }
