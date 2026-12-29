@@ -36,10 +36,10 @@ nonisolated struct OnlineUpdates: Sendable {
     let key: Curve25519.Signing.PublicKey
 
     /// Online updates are off while the key is empty. `scripts/sign.swift` makes
-    /// it. After the first release it must never change, or the copies that
+    /// Made by `scripts/sign.swift`. After the first release it must never change, or the copies that
     /// people have will refuse every later version.
     static let repository = "arasbuyuk/folio"
-    static let publicKey = ""
+    static let publicKey = "KLbdjIRYb8F4rjXvizI6GNlH4HzgZaN2+/phccQGCwo="
 
     static let standard: OnlineUpdates? = {
         guard let page = URL(string: "https://github.com/\(repository)/releases"),
