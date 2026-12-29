@@ -115,4 +115,43 @@ extension ReaderTests {
         #expect(slides.count == 1 && slides.first?.number == 1)
         #expect(abs((slides.first?.area?.width ?? 0) - 200) < 1)
     }
+
+    /// Whether all of the current slide is in the window, on every side.
+    private var showsWholeSlide: Bool {
+        guard let page = reader.document?.page(at: reader.pageIndex) else { return false }
+        let slide = reader.pdfView.convert(page.bounds(for: .cropBox), from: page)
+        return reader.pdfView.bounds.insetBy(dx: -1, dy: -1).contains(slide)
+    }
+
+    @Test func keepsTheSlideVisibleBesideAnExplanation() async {
+        reader.open(folder.makePDF("Lecture 03.pdf"), slideNumber: 3)
+        await settle()
+        reader.pdfView.scaleFactor = 1.5
+        await settle()
+        #expect(!showsWholeSlide)
+
+        reader.keepSlideVisible()
+        await settle()
+        #expect(showsWholeSlide && reader.pageIndex == 2)
+        // The column opens, or a note takes some of the height.
+        for size in [CGSize(width: 300, height: 900), CGSize(width: 900, height: 250), CGSize(width: 500, height: 900)] {
+            window.setContentSize(size)
+            await settle()
+            #expect(showsWholeSlide && reader.pageIndex == 2, "\(size)")
+        }
+        reader.showNextSlide()
+        await settle()
+        #expect(showsWholeSlide && reader.pageIndex == 3)
+
+        reader.stopKeepingSlideVisible()
+        await settle()
+        #expect(abs(reader.pdfView.scaleFactor - 1.5) < 0.01 && reader.pageIndex == 3)
+
+        // Zooming by hand counts more than the earlier zoom.
+        reader.keepSlideVisible()
+        reader.zoomIn()
+        let chosen = reader.pdfView.scaleFactor
+        reader.stopKeepingSlideVisible()
+        #expect(abs(reader.pdfView.scaleFactor - chosen) < 0.01)
+    }
 }

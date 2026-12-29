@@ -108,6 +108,14 @@ struct ContentView: View {
         // The tray draws slides from the file, so highlights appear once saved.
         .onChange(of: reader.saveCount) { tray.refresh() }
         .onChange(of: tray.slides.count) { old, new in if new > old { isTrayShown = true } }
+        // Make room for an explanation. This ends only when the column closes:
+        // zooming at every slide without one would make the slides jump.
+        .onChange(of: isTrayShown && !explanations.isEmpty, initial: true) { _, isShown in
+            if isShown { reader.keepSlideVisible() }
+        }
+        .onChange(of: isTrayShown) { _, isShown in
+            if !isShown { reader.stopKeepingSlideVisible() }
+        }
         .environment(practice)
         .environment(tray)
         .onChange(of: index.version, initial: true) {

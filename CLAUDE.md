@@ -106,6 +106,9 @@ because everything in there is copied into the app.
 - **Explanations are sections of the note**, headed "Explanation of [slide 14](…)",
   and shown above the tray when their slide is on screen. The answer's own
   headings are made smaller, because the next `#` or `##` ends the section.
+- **While an explanation is shown, the slide is zoomed to stay fully visible**,
+  also when the column or window is resized. The earlier zoom returns when the
+  right column closes, unless the person zoomed in between.
 - **E saves each part of an answer to its own slide**, split at headings such as
   "### Slide 21: Utility" (which the explaining prompt asks for). An answer
   without them goes to the slide on screen. "For the exam" at the end becomes

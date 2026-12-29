@@ -26,6 +26,55 @@ final class ReaderPDFView: PDFView {
         super.go(to: page)
     }
 
+    /// Whether resizing the view, for example by opening the right column, zooms
+    /// so that all of the current slide stays visible.
+    private(set) var keepsSlideVisible = false
+    /// The zoom from before that. `nil` means as wide as the view.
+    private var earlierScale: CGFloat?
+    private var fittedScale: CGFloat = 0
+
+    func keepSlideVisible() {
+        guard !keepsSlideVisible else { return }
+        keepsSlideVisible = true
+        earlierScale = autoScales ? nil : scaleFactor
+        if let page = currentPage { fit(page) }
+    }
+
+    /// Returns to the earlier zoom, unless the person has zoomed since.
+    func stopKeepingSlideVisible() {
+        guard keepsSlideVisible else { return }
+        keepsSlideVisible = false
+        guard let page = currentPage, abs(scaleFactor - fittedScale) < 0.001 else { return }
+        if let earlierScale { scaleFactor = earlierScale } else { autoScales = true }
+        show(page)
+    }
+
+    /// Call after another PDF opened, which starts as wide as the view.
+    func didOpenDocument() {
+        earlierScale = nil
+        if keepsSlideVisible, let page = currentPage { fit(page) }
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        let page = newSize == frame.size ? nil : currentPage
+        super.setFrameSize(newSize)
+        if keepsSlideVisible, let page { fit(page) }
+    }
+
+    private func fit(_ page: PDFPage) {
+        let height = convert(page.bounds(for: .cropBox), from: page).height / scaleFactor
+        guard bounds.width > 0, bounds.height > 20, height > 0 else { return }
+        fittedScale = min(scaleFactorForSizeToFit, (bounds.height - 20) / height)
+        scaleFactor = fittedScale
+        show(page)
+    }
+
+    private func show(_ page: PDFPage) {
+        layoutDocumentView()
+        go(to: page)
+        jumpTarget = page
+    }
+
     /// Runs just before a link inside the PDF is followed.
     var onFollowLink: () -> Void = {}
 

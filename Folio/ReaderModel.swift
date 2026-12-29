@@ -114,6 +114,7 @@ final class ReaderModel {
         pdfView.undoManager?.removeAllActions()
         pdfView.document = newDocument
         pdfView.autoScales = true
+        (pdfView as? ReaderPDFView)?.didOpenDocument()
         showSlide(at: min(max(startPage, 0), newDocument.pageCount - 1))
         focusPDF()
     }
@@ -327,6 +328,10 @@ final class ReaderModel {
     func zoomIn() { pdfView.zoomIn(nil) }
     func zoomOut() { pdfView.zoomOut(nil) }
     func zoomToFit() { pdfView.autoScales = true }
+
+    /// While an explanation is beside the slide, all of the slide stays visible.
+    func keepSlideVisible() { (pdfView as? ReaderPDFView)?.keepSlideVisible() }
+    func stopKeepingSlideVisible() { (pdfView as? ReaderPDFView)?.stopKeepingSlideVisible() }
 
     // MARK: Search
 
