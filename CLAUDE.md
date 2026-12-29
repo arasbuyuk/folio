@@ -108,7 +108,8 @@ because everything in there is copied into the app.
   headings are made smaller, because the next `#` or `##` ends the section.
 - **E saves each part of an answer to its own slide**, split at headings such as
   "### Slide 21: Utility" (which the explaining prompt asks for). An answer
-  without them goes to the slide on screen.
+  without them goes to the slide on screen. "For the exam" at the end becomes
+  an explanation of its own at the last slide.
 - **Slide links are ordinary Markdown**: `[slide 14](Lecture%2003.pdf#page=14)`,
   relative to the note, so other apps understand them. After a rename
   in another app Folio offers to update them, and to rename the note; it never

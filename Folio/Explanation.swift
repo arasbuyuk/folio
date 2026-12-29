@@ -34,6 +34,11 @@ struct Explanation: Equatable {
             if !isCode, let number = slideNumber(inHeading: line), (1...max(slideCount, 1)).contains(number) {
                 parts.append((number, introduction + [line]))
                 introduction = []
+            } else if !isCode, let last = parts.last,
+                      line.wholeMatch(of: /(?:#{1,6} +)?\**For the exam\**:?\**\s*/.ignoresCase()) != nil {
+                // The end of the answer is about all its slides. It is shown at
+                // the last one, but as a part of its own.
+                parts.append((last.slideNumber, [line]))
             } else if parts.isEmpty {
                 introduction.append(line)
             } else {

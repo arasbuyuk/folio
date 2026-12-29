@@ -82,6 +82,13 @@ struct ExplanationTests {
         #expect(parts("Hello\n\n### Slide 21: Utility\nAs on slide 3.\n\n```\n# Slide 5\n```\n\n---\n\n## **Slide 22** Q\nSlide 23 shows more.\n### Slide 99: Not here\n")
             == ["21|Hello\n\n### Slide 21: Utility\nAs on slide 3.\n\n```\n# Slide 5\n```",
                 "22|## **Slide 22** Q\nSlide 23 shows more.\n### Slide 99: Not here"])
+        // The form the explaining prompt asks for, copied with and without signs.
+        for sign in ["### ", ""] {
+            #expect(parts("Both are about Q.\n\n\(sign)Slide 21: Q-function\n\n* U(s): how good\n\n\(sign)Slide 25: Convergence\nAs on slide 21.\n\n\(sign)For the exam\nTry this.")
+                == ["21|Both are about Q.\n\n\(sign)Slide 21: Q-function\n\n* U(s): how good",
+                    "25|\(sign)Slide 25: Convergence\nAs on slide 21.", "25|\(sign)For the exam\nTry this."])
+        }
+        #expect(parts("### Slide 4\nFor the exam, learn this.") == ["4|### Slide 4\nFor the exam, learn this."])
         // Selected and copied by hand, without the Markdown signs.
         #expect(parts("Slide 1: A\nx\n**Slide 2 – B**\ny\nSlides 3-4\nz") == ["1|Slide 1: A\nx", "2|**Slide 2 – B**\ny", "3|Slides 3-4\nz"])
         #expect(parts("```markdown\n### Slide 4\nx\n```") == ["4|### Slide 4\nx"])
