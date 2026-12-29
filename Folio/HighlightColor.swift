@@ -1,7 +1,7 @@
 import AppKit
 
 /// The three highlight colors, each with a meaning.
-enum HighlightColor: String, CaseIterable, Identifiable {
+nonisolated enum HighlightColor: String, CaseIterable, Identifiable {
     case important, unclear, definition
 
     var id: Self { self }

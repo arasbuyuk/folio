@@ -81,7 +81,9 @@ struct ContentView: View {
         }
         // The tray draws slides from the file, so highlights appear once saved.
         .onChange(of: reader.saveCount) { tray.refresh() }
+        .onChange(of: tray.slides.count) { old, new in if new > old { isTrayShown = true } }
         .environment(practice)
+        .environment(tray)
         .onChange(of: index.version, initial: true) {
             practice.readNotes(index.files.values)
             readCardsInNote()
@@ -229,14 +231,12 @@ struct ContentView: View {
         reader.snip { slide in
             guard let document = reader.document else { return }
             tray.add([slide], from: document)
-            isTrayShown = true
         }
     }
 
     private func addCurrentSlide() {
         guard let document = reader.document, let slide = reader.currentSlide else { return }
         tray.add([slide], from: document)
-        isTrayShown = true
     }
 
     /// Switches to the note of the open PDF.
@@ -278,7 +278,6 @@ struct ContentView: View {
             reader.goToSlide(numbers[0])
         case .addToTray:
             tray.add(numbers.compactMap { reader.slide(at: $0 - 1) }, from: document)
-            isTrayShown = true
         }
     }
 

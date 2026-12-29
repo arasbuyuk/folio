@@ -33,7 +33,7 @@ struct TrayView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
-        .alert("Copying failed", isPresented: hasError) {
+        .alert("Tray", isPresented: hasError) {
             Button("OK") {}
         } message: {
             Text(tray.errorMessage ?? "")

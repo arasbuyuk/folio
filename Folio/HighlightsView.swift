@@ -4,6 +4,7 @@ import SwiftUI
 struct HighlightsView: View {
     let reader: ReaderModel
     let note: NoteModel
+    @Environment(TrayModel.self) private var tray
     let onAddToNote: (String) -> Void
     @State private var items: [HighlightItem] = []
 
@@ -24,15 +25,26 @@ struct HighlightsView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            HStack {
-                Button("Copy") { copy() }
-                    .help("Copy the highlights as Markdown")
-                Spacer()
-                Button("Add to Note") { onAddToNote(markdown) }
-                    .disabled(!note.exists)
-                    .help(note.exists ? "Add the highlights to the end of the note" : "Start a note for this PDF first")
+            VStack(spacing: 8) {
+                if let document = reader.document, let folder = document.documentURL?.deletingLastPathComponent() {
+                    Menu("Unclear to Tray") {
+                        Button("This Lecture") { tray.addUnclear(in: document) }
+                        Button("All Lectures in “\(folder.lastPathComponent)”") {
+                            Task { await tray.addUnclear(inFolder: folder) }
+                        }
+                    }
+                    .help("Add every slide with an unclear highlight (2) to the tray")
+                }
+                HStack {
+                    Button("Copy") { copy() }
+                        .help("Copy the highlights as Markdown")
+                    Spacer()
+                    Button("Add to Note") { onAddToNote(markdown) }
+                        .disabled(!note.exists)
+                        .help(note.exists ? "Add the highlights to the end of the note" : "Start a note for this PDF first")
+                }
+                .disabled(items.isEmpty)
             }
-            .disabled(items.isEmpty)
             .padding(8)
             .background(.bar)
         }

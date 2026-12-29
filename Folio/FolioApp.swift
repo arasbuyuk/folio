@@ -18,7 +18,7 @@ struct FolioApp: App {
         let memory = FileMemory()
         let reader = ReaderModel(memory: memory)
         let tray = TrayModel(memory: memory)
-        tray.beforeCopy = { reader.saveHighlights() }
+        tray.saveHighlights = { reader.saveHighlights() }
         _reader = State(initialValue: reader)
         _tray = State(initialValue: tray)
     }

@@ -43,7 +43,7 @@ struct FolderView: View {
                 .help("Choose another folder")
         }
         .padding(.trailing, 8)
-        .contextMenu { Button("Exam Date…") { practice.examFolder = root } }
+        .contextMenu { FolderMenu(folder: root) }
     }
 
     private func chooser(_ title: String, _ text: String) -> some View {
@@ -107,7 +107,7 @@ private struct SubfolderRow: View {
             } icon: {
                 Image(systemName: "folder")
             }
-            .contextMenu { Button("Exam Date…") { practice.examFolder = item.url } }
+            .contextMenu { FolderMenu(folder: item.url) }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
             .onTapGesture { withAnimation { isExpanded.toggle() } }
@@ -115,5 +115,16 @@ private struct SubfolderRow: View {
             // the PDFs inside from being chosen.
             .selectionDisabled()
         }
+    }
+}
+
+private struct FolderMenu: View {
+    let folder: URL
+    @Environment(PracticeModel.self) private var practice
+    @Environment(TrayModel.self) private var tray
+
+    var body: some View {
+        Button("Add Unclear Slides to Tray") { Task { await tray.addUnclear(inFolder: folder) } }
+        Button("Exam Date…") { practice.examFolder = folder }
     }
 }

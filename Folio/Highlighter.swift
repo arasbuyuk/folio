@@ -76,6 +76,29 @@ enum Highlighter {
         }
     }
 
+    /// The positions of the pages with a highlight in this color.
+    nonisolated static func pageIndexes(marked color: HighlightColor, in document: PDFDocument) -> [Int] {
+        (0..<document.pageCount).filter { index in
+            document.page(at: index)?.annotations.contains {
+                $0.type == "Highlight" && HighlightColor(closestTo: $0.color) == color
+            } ?? false
+        }
+    }
+
+    /// The slides marked unclear in every lecture in a folder, in the order of
+    /// the lectures' names. Runs in the background, like `TextReader`.
+    @concurrent nonisolated static func unclearSlides(in folder: URL) async -> [Slide] {
+        let pdfs = await TextReader.files(in: folder).keys
+            .filter { $0.pathExtension.lowercased() == "pdf" }
+            .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+        return pdfs.flatMap { pdf in
+            autoreleasepool {
+                guard let document = PDFDocument(url: pdf), !document.isLocked else { return [Slide]() }
+                return pageIndexes(marked: .unclear, in: document).map { Slide(path: pdf.path, pageIndex: $0) }
+            }
+        }
+    }
+
     /// One box per line of selected text on this page.
     private static func lineBoxes(of selection: PDFSelection, on page: PDFPage) -> [CGRect] {
         selection.selectionsByLine()

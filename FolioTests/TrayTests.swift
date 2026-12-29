@@ -29,6 +29,34 @@ struct TrayTests {
         #expect(later.thumbnail(of: later.slides[0]) != nil)
     }
 
+    @Test func addsUnclearSlidesOfALectureOrAFolder() async throws {
+        let (tray, _) = makeTray()
+        for (name, marked) in [("Lecture 10.pdf", [2]), ("Lecture 2.pdf", [4, 1]), ("Lecture 3.pdf", [])] {
+            let url = folder.makePDF(name)
+            let document = try #require(PDFDocument(url: url))
+            for number in marked {
+                Highlighter.change(for: try #require(document.findString("Topic number \(number)").first), color: .unclear)?.apply()
+            }
+            Highlighter.change(for: try #require(document.findString("Topic number 5").first))?.apply()
+            try Highlighter.save(document, to: url, lastKnownDate: Highlighter.modificationDate(of: url))
+        }
+        var saves = 0
+        tray.saveHighlights = { saves += 1 }
+        await tray.addUnclear(inFolder: folder.url)
+        #expect(saves == 1)
+        #expect(tray.slides.map(\.label) == ["Lecture 2, slide 1", "Lecture 2, slide 4", "Lecture 10, slide 2"])
+        #expect(tray.errorMessage == nil)
+        await tray.addUnclear(inFolder: folder.url)
+        #expect(tray.slides.count == 3 && tray.errorMessage?.contains("already") == true)
+
+        tray.clear()
+        let first = try #require(PDFDocument(url: folder.url.appending(path: "Lecture 10.pdf")))
+        tray.addUnclear(in: first)
+        #expect(tray.slides.map(\.number) == [2])
+        tray.addUnclear(in: try #require(PDFDocument(url: folder.url.appending(path: "Lecture 3.pdf"))))
+        #expect(tray.slides.count == 1 && tray.errorMessage?.contains("No slide") == true)
+    }
+
     @Test func followsRenamedFilesAndReportsMissingOnes() throws {
         let (tray, memory) = makeTray()
         let old = folder.makePDF("A.pdf")

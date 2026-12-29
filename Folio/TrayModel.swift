@@ -11,8 +11,8 @@ final class TrayModel {
     /// True for a moment after copying, so the button can confirm it.
     private(set) var justCopied = false
     var errorMessage: String?
-    /// Runs before copying, so that the newest highlights are in the files.
-    @ObservationIgnored var beforeCopy: () -> Void = {}
+    /// Runs before reading the PDFs, so that the newest highlights are in them.
+    @ObservationIgnored var saveHighlights: () -> Void = {}
 
     private let memory: FileMemory
     private let defaults: UserDefaults
@@ -38,11 +38,34 @@ final class TrayModel {
 
     /// Adds slides that aren't in the tray yet. Passing the open document keeps
     /// it readable even if it needed a password.
-    func add(_ newSlides: [Slide], from document: PDFDocument) {
-        if let url = document.documentURL, documents[url.path] == nil {
+    func add(_ newSlides: [Slide], from document: PDFDocument? = nil) {
+        if let document, let url = document.documentURL, documents[url.path] == nil {
             documents[url.path] = (Highlighter.modificationDate(of: url), document)
         }
         for slide in newSlides where !contains(slide.id) { slides.append(slide) }
+    }
+
+    /// Adds every slide marked unclear in the open lecture.
+    func addUnclear(in document: PDFDocument) {
+        guard let url = document.documentURL else { return }
+        let slides = Highlighter.pageIndexes(marked: .unclear, in: document).map { Slide(path: url.path, pageIndex: $0) }
+        addUnclear(slides, place: url.deletingPathExtension().lastPathComponent, from: document)
+    }
+
+    /// Adds every slide marked unclear in any lecture in the folder.
+    func addUnclear(inFolder folder: URL) async {
+        saveHighlights()
+        addUnclear(await Highlighter.unclearSlides(in: folder), place: folder.lastPathComponent)
+    }
+
+    private func addUnclear(_ unclear: [Slide], place: String, from document: PDFDocument? = nil) {
+        if unclear.isEmpty {
+            errorMessage = "No slide in “\(place)” is marked as unclear. Select text on a slide and press 2 to mark it."
+        } else if unclear.allSatisfy({ contains($0.id) }) {
+            errorMessage = "The unclear slides in “\(place)” are already in the tray."
+        } else {
+            add(unclear, from: document)
+        }
     }
 
     func contains(_ id: Slide.ID) -> Bool {
@@ -114,7 +137,7 @@ final class TrayModel {
 
     func copyAll(asPDF: Bool = false) {
         guard !slides.isEmpty else { return }
-        beforeCopy()
+        saveHighlights()
         refresh()
         do {
             let items = slides.map { ($0, page(of: $0)) }
