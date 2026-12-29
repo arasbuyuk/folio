@@ -1,29 +1,60 @@
 import AppKit
 
-/// Swaps in a newer Folio. `scripts/install.sh` leaves it in a folder on this
-/// Mac when Folio is open; nothing is downloaded.
+/// Swaps in a newer Folio. It waits in a folder on this Mac, where either
+/// `OnlineUpdates` or `scripts/install.sh` puts it.
 @Observable
 final class Updater {
     private let app: URL
     private let update: URL
+    private let online: OnlineUpdates?
+    /// Set while a newer version waits.
     private(set) var isReady = false
+    private var isDownloading = false
+    /// The answer to "Check for Updates…".
+    var message: String?
 
-    init(app: URL, update: URL = URL.applicationSupportDirectory.appending(path: "Folio/Update.noindex/Folio.app")) {
+    init(app: URL, update: URL = URL.applicationSupportDirectory.appending(path: "Folio/Update.noindex/Folio.app"),
+         online: OnlineUpdates? = .standard) {
         self.app = app
         self.update = update
+        self.online = online
     }
 
-    /// Nil for a copy started from Xcode, which must not replace itself.
+    /// Nil for a copy started from Xcode, which must not replace itself, and
+    /// for one started from the download, which can't be replaced.
     static let forInstalledApp: Updater? = {
         let app = Bundle.main.bundleURL
-        return app.deletingLastPathComponent().path == "/Applications" ? Updater(app: app) : nil
+        let folders = [URL.applicationDirectory, URL.homeDirectory.appending(path: "Applications")].map(\.path)
+        return folders.contains(app.deletingLastPathComponent().path) ? Updater(app: app) : nil
     }()
 
+    /// Notices a version that waits on this Mac.
     func check() {
-        let id = Self.identifier(of: update)
-        let isNowReady = id != nil && id == Self.identifier(of: app)
+        let waiting = AppInfo(of: update)
+        let isNowReady = waiting != nil && waiting?.identifier == AppInfo(of: app)?.identifier
         // Setting it redraws the window, so only do that for a change.
         if isReady != isNowReady { isReady = isNowReady }
+    }
+
+    /// Looks for a newer version online. Without `isAsked` it stays silent,
+    /// because being offline is no reason to disturb anybody.
+    func checkOnline(isAsked: Bool = false) async {
+        guard let online, !isDownloading, let current = AppInfo(of: app) else { return }
+        isDownloading = true
+        defer { isDownloading = false }
+        check()
+        // A version that waits already counts, so it isn't downloaded twice.
+        let newest = isReady ? AppInfo(of: update)?.version ?? current.version : current.version
+        do {
+            _ = try await online.download(newerThan: newest, identifier: current.identifier, to: update)
+            check()
+            if isAsked {
+                message = isReady ? "A new version is ready. Click Update at the top of the window to install it."
+                    : "You have the newest version, \(current.version)."
+            }
+        } catch {
+            if isAsked { message = error.localizedDescription }
+        }
     }
 
     /// Puts the new version where this one is. That is safe while Folio runs,
@@ -42,11 +73,5 @@ final class Updater {
         shell.arguments = ["-c", command, "sh", String(ProcessInfo.processInfo.processIdentifier), app.path]
         try shell.run()
         NSApp.terminate(nil)
-    }
-
-    /// Read from the file, because `Bundle` remembers what it read before.
-    private static func identifier(of app: URL) -> String? {
-        let info = try? NSDictionary(contentsOf: app.appending(path: "Contents/Info.plist"), error: ())
-        return info?["CFBundleIdentifier"] as? String
     }
 }
