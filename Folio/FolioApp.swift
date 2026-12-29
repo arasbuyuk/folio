@@ -31,6 +31,9 @@ struct FolioApp: App {
                     .disabled(tray.slides.isEmpty)
             }
             CommandGroup(after: .textEditing) {
+                Button("Insert Link to Slide") { note.insertLink(to: reader) }
+                    .keyboardShortcut("l")
+                    .disabled(!isNoteShown || !note.exists)
                 Button("Find") { reader.isSearching = true }
                     .keyboardShortcut("f")
                 Button("Find Next") { reader.showNextMatch() }

@@ -49,24 +49,27 @@ final class ReaderModel {
         }
     }
 
-    func open(_ url: URL) {
+    /// Opens a PDF at a given slide, or where it was last left. If the PDF is
+    /// already open, this only moves to the slide.
+    func open(_ url: URL, slideNumber: Int? = nil) {
+        if let slideNumber, url.path == document?.documentURL?.path {
+            showSlide(at: slideNumber - 1)
+            return
+        }
         guard let newDocument = PDFDocument(url: url) else {
             errorMessage = "“\(url.lastPathComponent)” could not be opened as a PDF."
             return
         }
         // Read this first: showing the document reports page 1 as the current
         // page, which would overwrite the remembered one.
-        let lastPage = savedLastPages[url.path] ?? 0
+        let startPage = slideNumber.map { $0 - 1 } ?? savedLastPages[url.path] ?? 0
 
         searchText = ""
         clearMatches()
         document = newDocument
         pdfView.document = newDocument
         pdfView.autoScales = true
-        if let page = newDocument.page(at: min(lastPage, newDocument.pageCount - 1)) {
-            pdfView.go(to: page)
-        }
-        pageDidChange()
+        showSlide(at: min(max(startPage, 0), newDocument.pageCount - 1))
         focusPDF()
     }
 
@@ -83,12 +86,13 @@ final class ReaderModel {
         }
     }
 
-    func showNextSlide() { moveSlide(by: 1) }
-    func showPreviousSlide() { moveSlide(by: -1) }
+    func showNextSlide() { showSlide(at: pageIndex + 1) }
+    func showPreviousSlide() { showSlide(at: pageIndex - 1) }
 
-    private func moveSlide(by step: Int) {
-        guard let document, (0..<document.pageCount).contains(pageIndex + step),
-              let page = document.page(at: pageIndex + step) else { return }
+    /// Does nothing if there is no such slide.
+    private func showSlide(at index: Int) {
+        guard let document, (0..<document.pageCount).contains(index),
+              let page = document.page(at: index) else { return }
         pdfView.go(to: page)
         pageDidChange()
     }

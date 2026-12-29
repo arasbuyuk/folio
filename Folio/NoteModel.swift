@@ -43,6 +43,12 @@ final class NoteModel {
         }
     }
 
+    /// Puts a link to the slide being read at the cursor.
+    func insertLink(to reader: ReaderModel) {
+        guard exists, let pdf = reader.document?.documentURL else { return }
+        pendingInsertion = SlideLink.markdown(pdf: pdf, slideNumber: reader.pageIndex + 1)
+    }
+
     func save() {
         saveTask?.cancel()
         guard let url, exists, !hasConflict, text != savedText else { return }

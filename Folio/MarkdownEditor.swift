@@ -4,8 +4,10 @@ import SwiftUI
 /// SwiftUI's `TextEditor` can't insert at the cursor or make links clickable.
 struct MarkdownEditor: NSViewRepresentable {
     let note: NoteModel
+    /// Called with the address of a clicked link.
+    let onOpenLink: (String) -> Void
 
-    func makeCoordinator() -> Coordinator { Coordinator(note: note) }
+    func makeCoordinator() -> Coordinator { Coordinator(note: note, onOpenLink: onOpenLink) }
 
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = NSTextView.scrollableTextView()
@@ -26,6 +28,7 @@ struct MarkdownEditor: NSViewRepresentable {
         let textView = scrollView.documentView as! NSTextView
         if textView.string != note.text {
             textView.string = note.text
+            context.coordinator.styleLinks(in: textView)
             // Undo must not bring back text from another PDF's note.
             context.coordinator.undoManager.removeAllActions()
         }
@@ -45,9 +48,11 @@ struct MarkdownEditor: NSViewRepresentable {
         static let font = NSFont.systemFont(ofSize: 14)
         let undoManager = UndoManager()
         private let note: NoteModel
+        private let onOpenLink: (String) -> Void
 
-        init(note: NoteModel) {
+        init(note: NoteModel, onOpenLink: @escaping (String) -> Void) {
             self.note = note
+            self.onOpenLink = onOpenLink
         }
 
         func undoManager(for view: NSTextView) -> UndoManager? { undoManager }
@@ -55,6 +60,27 @@ struct MarkdownEditor: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
             note.text = textView.string
+            styleLinks(in: textView)
+        }
+
+        /// Marks Markdown links as clickable. This only changes how the text
+        /// looks; the file still holds plain Markdown.
+        func styleLinks(in textView: NSTextView) {
+            guard let storage = textView.textStorage else { return }
+            storage.beginEditing()
+            storage.removeAttribute(.link, range: NSRange(location: 0, length: storage.length))
+            for link in SlideLink.links(in: textView.string) {
+                storage.addAttribute(.link, value: link.address, range: link.range)
+            }
+            storage.endEditing()
+            // Text typed right after a link must not become part of it.
+            textView.typingAttributes = [.font: Self.font, .foregroundColor: NSColor.textColor]
+        }
+
+        func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
+            guard let address = link as? String else { return false }
+            onOpenLink(address)
+            return true
         }
     }
 }
