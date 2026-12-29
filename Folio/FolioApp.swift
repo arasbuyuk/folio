@@ -40,7 +40,10 @@ struct FolioApp: App {
                     .keyboardShortcut("o", modifiers: [.command, .shift])
             }
             CommandGroup(after: .pasteboard) {
-                Button("Copy All Slides") { tray.copyAll() }
+                Button("Copy All Slides as One PDF") { tray.copyAll(asPDF: true) }
+                    .keyboardShortcut("c", modifiers: [.command, .option])
+                    .disabled(tray.slides.isEmpty)
+                Button("Copy All Slides as Images") { tray.copyAll() }
                     .keyboardShortcut("c", modifiers: [.command, .shift])
                     .disabled(tray.slides.isEmpty)
                 Button("Add Slides to Tray…") { reader.slidePrompt = .addToTray }

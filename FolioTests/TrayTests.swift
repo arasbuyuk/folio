@@ -74,6 +74,53 @@ struct TrayTests {
         try FileManager.default.removeItem(at: files[0].deletingLastPathComponent())
     }
 
+    @Test func copiesOnePDFWithLabels() throws {
+        let (tray, _) = makeTray()
+        let url = folder.makePDF("Lecture 03.pdf")
+        try add([2, 0], of: url, to: tray)
+        let document = try #require(PDFDocument(url: url))
+        // Around the words "Topic number 5" only.
+        tray.add([Slide(path: url.path, pageIndex: 4, area: CGRect(x: 50, y: 70, width: 300, height: 50))], from: document)
+        #expect(tray.slides.count == 3)
+
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        try SlideExporter.copyPDF(of: tray.slides.map { ($0, tray.page(of: $0)) }, to: pasteboard)
+        let file = try #require(pasteboard.readObjects(forClasses: [NSURL.self])?.first as? URL)
+        #expect(file.lastPathComponent == "Lecture 03 - 3 slides.pdf")
+        let copy = try #require(PDFDocument(url: file))
+        #expect(copy.pageCount == 3)
+        let first = try #require(copy.page(at: 0)?.string)
+        #expect(first.contains("Lecture 03, slide 3") && first.contains("Topic number 3"))
+        let part = try #require(copy.page(at: 2))
+        #expect(part.string?.contains("Lecture 03, slide 5") == true)
+        #expect(part.bounds(for: .mediaBox).height < 80)
+        try FileManager.default.removeItem(at: file.deletingLastPathComponent())
+    }
+
+    @Test(arguments: [0, 90, 180, 270])
+    func snipsTheRightPartOfARotatedPage(rotation: Int) throws {
+        // A black square on a white page, off center in both directions.
+        let url = folder.url.appending(path: "Square.pdf")
+        var box = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let context = try #require(CGContext(url as CFURL, mediaBox: &box, nil))
+        context.beginPDFPage(nil)
+        context.fill(CGRect(x: 40, y: 200, width: 60, height: 60))
+        context.endPDFPage()
+        context.closePDF()
+        let document = try #require(PDFDocument(url: url))
+        let page = try #require(document.page(at: 0))
+        page.setBounds(CGRect(x: 20, y: 10, width: 360, height: 280), for: .cropBox)
+        page.rotation = rotation
+
+        func brightness(_ area: CGRect) throws -> CGFloat {
+            let image = try #require(SlideExporter.image(of: page, area: area, longSide: 50))
+            return try #require(NSBitmapImageRep(cgImage: image).colorAt(x: 25, y: 25)).brightnessComponent
+        }
+        #expect(try brightness(CGRect(x: 45, y: 205, width: 50, height: 50)) < 0.1)
+        #expect(try brightness(CGRect(x: 300, y: 30, width: 50, height: 50)) > 0.9)
+    }
+
     @Test(arguments: [
         ("14", [14]), ("12-14, 20", [12, 13, 14, 20]), ("3–5", [3, 4, 5]), (" 7 , 2 ", [7, 2]),
         ("0", nil), ("41", nil), ("5-3", nil), ("a", nil), ("", nil), ("1-2-3", nil), ("-4", [4]),

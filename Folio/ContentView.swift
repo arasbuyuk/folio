@@ -114,6 +114,10 @@ struct ContentView: View {
         case .left: reader.showPreviousSlide()
         case .right: reader.showNextSlide()
         case .character("s"): if !isRepeat { addCurrentSlide() }
+        case .character("x"): if !isRepeat { snip() }
+        case .escape:
+            guard reader.isSnipping else { return false }
+            reader.cancelSnip()
         case .character("h"): if !isRepeat { reader.toggleHighlight() }
         case .character(let text):
             guard let color = HighlightColor.allCases.first(where: { $0.key == text }) else { return false }
@@ -127,6 +131,15 @@ struct ContentView: View {
     private func addToNote(_ text: String) {
         isNoteShown = true
         note.append(text)
+    }
+
+    /// Adds a part of a slide to the tray.
+    private func snip() {
+        reader.snip { slide in
+            guard let document = reader.document else { return }
+            tray.add([slide], from: document)
+            isTrayShown = true
+        }
     }
 
     private func addCurrentSlide() {
@@ -246,6 +259,9 @@ struct ContentView: View {
             .disabled(reader.document == nil || isCurrentSlideInTray)
             .help("Add the current slide to the tray (S)")
 
+            Button("Snip", systemImage: "scissors") { snip() }
+                .disabled(reader.document == nil)
+                .help("Drag a box around part of a slide to add only that to the tray (X)")
             Button("Show or Hide Notes", systemImage: "square.and.pencil") { isNoteShown.toggle() }
                 .help("Show or hide the note for this PDF")
             Button("Show or Hide Tray", systemImage: "sidebar.trailing") { isTrayShown.toggle() }

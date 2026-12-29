@@ -83,3 +83,37 @@ extension ReaderTests {
         #expect(!reader.canGoForward)
     }
 }
+
+extension ReaderTests {
+    @Test func snipCoversTheSamePartOfThePage() throws {
+        reader.open(folder.makePDF("A.pdf"))
+        window.layoutIfNeeded()
+        let page = try #require(reader.document?.page(at: 0))
+        let part = CGRect(x: 100, y: 50, width: 200, height: 80)
+        let result = try #require(SnipView.area(of: reader.pdfView.convert(part, from: page), in: reader.pdfView))
+        #expect(result.page === page)
+        #expect(abs(result.box.minX - 100) < 1 && abs(result.box.height - 80) < 1)
+        #expect(SnipView.area(of: .zero, in: reader.pdfView) == nil)
+
+        var slides: [Slide] = []
+        reader.snip { slides.append($0) }
+        #expect(reader.isSnipping)
+        reader.cancelSnip()
+        #expect(!reader.isSnipping && slides.isEmpty)
+        #expect(reader.pdfView.subviews.allSatisfy { !($0 is SnipView) })
+
+        // The same, with a mouse.
+        reader.snip { slides.append($0) }
+        let layer = try #require(reader.pdfView.subviews.last as? SnipView)
+        let box = layer.convert(reader.pdfView.convert(part, from: page), from: reader.pdfView)
+        func mouse(_ type: NSEvent.EventType, _ point: CGPoint) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: layer.convert(point, to: nil), modifierFlags: [], timestamp: 0,
+                               windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        layer.mouseDown(with: mouse(.leftMouseDown, CGPoint(x: box.maxX, y: box.minY)))
+        layer.mouseDragged(with: mouse(.leftMouseDragged, CGPoint(x: box.minX, y: box.maxY)))
+        layer.mouseUp(with: mouse(.leftMouseUp, CGPoint(x: box.minX, y: box.maxY)))
+        #expect(slides.count == 1 && slides.first?.number == 1)
+        #expect(abs((slides.first?.area?.width ?? 0) - 200) < 1)
+    }
+}

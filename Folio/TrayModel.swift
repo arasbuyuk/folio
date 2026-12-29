@@ -95,19 +95,30 @@ final class TrayModel {
     func thumbnail(of slide: Slide) -> NSImage? {
         _ = version
         if let known = thumbnails[slide.id] { return known }
-        let image = page(of: slide)?.thumbnail(of: CGSize(width: 400, height: 400), for: .cropBox)
+        let image = page(of: slide)
+            .flatMap { SlideExporter.image(of: $0, area: slide.area, longSide: 400) }
+            .map { NSImage(cgImage: $0, size: .zero) }
         thumbnails[slide.id] = image
         return image
     }
 
     // MARK: Copying
 
-    func copyAll() {
+    /// Claude takes at most 20 files per chat, and looks at the pictures in a
+    /// PDF only if it has at most 100 pages.
+    var hint: String? {
+        if slides.count > 100 { return "Claude sees only the text of a PDF with more than 100 pages." }
+        if slides.count > 20 { return "Claude takes 20 files per chat. Copy as one PDF instead." }
+        return nil
+    }
+
+    func copyAll(asPDF: Bool = false) {
         guard !slides.isEmpty else { return }
         beforeCopy()
         refresh()
         do {
-            try SlideExporter.copyImages(of: slides.map { ($0, page(of: $0)) })
+            let items = slides.map { ($0, page(of: $0)) }
+            if asPDF { try SlideExporter.copyPDF(of: items) } else { try SlideExporter.copyImages(of: items) }
         } catch {
             errorMessage = error.localizedDescription
             return

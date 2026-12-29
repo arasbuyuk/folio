@@ -2,18 +2,24 @@ import AppKit
 import PDFKit
 import UniformTypeIdentifiers
 
-/// Turns tray slides into PNG files and puts them on the clipboard.
+/// Turns tray slides into PNG files or one PDF, and puts them on the clipboard.
 enum SlideExporter {
+    /// A slide and its page. The page is nil if the PDF can't be read.
+    typealias Item = (slide: Slide, page: PDFPage?)
+
     enum ExportError: LocalizedError {
         case cannotRender(Slide)
+        case cannotWrite
         case clipboard
 
         var errorDescription: String? {
             switch self {
             case .cannotRender(let slide):
                 "Slide \(slide.number) of “\(slide.lectureName)” could not be read. Check that the PDF is still there, or remove the slide from the tray."
+            case .cannotWrite:
+                "The file could not be written."
             case .clipboard:
-                "The images could not be put on the clipboard."
+                "The slides could not be put on the clipboard."
             }
         }
     }
@@ -26,24 +32,53 @@ enum SlideExporter {
 
     /// Writes one PNG per slide, then copies the file URLs, as Finder does when
     /// you copy several files. The files stay on disk: pasting reads them later.
-    static func copyImages(of slides: [(slide: Slide, page: PDFPage?)], to pasteboard: NSPasteboard = .general) throws {
-        // A new folder each time, so an earlier copy is never overwritten.
-        let folder = exportsFolder.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-
+    static func copyImages(of items: [Item], to pasteboard: NSPasteboard = .general) throws {
+        let folder = try makeFolder()
         var files: [URL] = []
-        for (index, (slide, page)) in slides.enumerated() {
+        for (index, (slide, page)) in items.enumerated() {
             guard let page else { throw ExportError.cannotRender(slide) }
             let file = folder.appending(path: fileName(for: slide, position: index + 1))
             // Frees each large image right away instead of after the whole loop.
             try autoreleasepool {
-                guard writePNG(of: page, to: file) else { throw ExportError.cannotRender(slide) }
+                guard writePNG(of: page, area: slide.area, to: file) else { throw ExportError.cannotRender(slide) }
             }
             files.append(file)
         }
+        try put(files, on: pasteboard)
+    }
 
-        pasteboard.clearContents()
-        guard pasteboard.writeObjects(files as [NSURL]) else { throw ExportError.clipboard }
+    /// Writes all slides into one PDF, each with a line that names it, and
+    /// copies that file.
+    static func copyPDF(of items: [Item], to pasteboard: NSPasteboard = .general) throws {
+        let file = try makeFolder().appending(path: pdfName(for: items.map(\.slide)))
+        guard let context = CGContext(file as CFURL, mediaBox: nil, nil) else { throw ExportError.cannotWrite }
+        for (slide, page) in items {
+            guard let page else { throw ExportError.cannotRender(slide) }
+            let size = drawnSize(of: page, area: slide.area)
+            // The label is as large as text on the slide, whatever its size.
+            let labelHeight = max(size.width, size.height) * 0.04
+            let label = NSAttributedString(string: slide.label, attributes: [
+                .font: NSFont.systemFont(ofSize: labelHeight * 0.6), .foregroundColor: NSColor.black,
+            ])
+            // Widened if needed, so that the label of a small snip fits.
+            let width = max(size.width, label.size().width + labelHeight)
+            var box = CGRect(x: 0, y: 0, width: width, height: size.height + labelHeight)
+            context.beginPage(mediaBox: &box)
+            context.setFillColor(.white)
+            context.fill(box)
+
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+            label.draw(at: CGPoint(x: labelHeight * 0.5, y: labelHeight * 0.15))
+            NSGraphicsContext.current = nil
+
+            context.saveGState()
+            context.translateBy(x: 0, y: labelHeight)
+            draw(page, area: slide.area, in: context)
+            context.restoreGState()
+            context.endPage()
+        }
+        context.closePDF()
+        try put([file], on: pasteboard)
     }
 
     /// Called at launch. Recent files stay, because they may still be on the
@@ -59,41 +94,84 @@ enum SlideExporter {
         }
     }
 
-    /// For example "01 - Lecture 03 - slide 14.png".
-    static func fileName(for slide: Slide, position: Int) -> String {
-        // "/" and ":" are not allowed in file names. The length is limited
-        // because macOS allows at most 255 bytes.
-        let name = slide.lectureName
-            .replacing("/", with: "-")
-            .replacing(":", with: "-")
-            .prefix(60)
-        return "\(String(format: "%02d", position)) - \(name) - slide \(slide.number).png"
+    // MARK: Files
+
+    /// A new folder each time, so an earlier copy is never overwritten.
+    private static func makeFolder() throws -> URL {
+        let folder = exportsFolder.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
     }
 
-    /// Draws the page from the PDF itself, so text is sharp at any zoom level.
-    private static func writePNG(of page: PDFPage, to file: URL) -> Bool {
-        var size = page.bounds(for: .cropBox).size
-        if page.rotation % 180 != 0 { size = CGSize(width: size.height, height: size.width) }
-        let scale = longSide / max(size.width, size.height)
+    private static func put(_ files: [URL], on pasteboard: NSPasteboard) throws {
+        pasteboard.clearContents()
+        guard pasteboard.writeObjects(files as [NSURL]) else { throw ExportError.clipboard }
+    }
 
+    /// For example "01 - Lecture 03 - slide 14.png".
+    static func fileName(for slide: Slide, position: Int) -> String {
+        let part = slide.area == nil ? "" : " part"
+        return "\(String(format: "%02d", position)) - \(safe(slide.lectureName)) - slide \(slide.number)\(part).png"
+    }
+
+    /// For example "Lecture 03 - 5 slides.pdf".
+    static func pdfName(for slides: [Slide]) -> String {
+        let lectures = Set(slides.map(\.lectureName))
+        let name = lectures.count == 1 ? safe(slides[0].lectureName) : "\(lectures.count) lectures"
+        return "\(name) - \(slides.count) slide\(slides.count == 1 ? "" : "s").pdf"
+    }
+
+    /// "/" and ":" are not allowed in file names. The length is limited because
+    /// macOS allows at most 255 bytes.
+    private static func safe(_ name: String) -> String {
+        String(name.replacing("/", with: "-").replacing(":", with: "-").prefix(60))
+    }
+
+    // MARK: Drawing
+
+    /// The part of the page to draw, as it looks on screen: turned if the page
+    /// is rotated, and measured from the bottom left of the visible page.
+    private static func visibleArea(of page: PDFPage, area: CGRect?) -> CGRect {
+        (area ?? page.bounds(for: .cropBox)).applying(page.transform(for: .cropBox))
+    }
+
+    private static func drawnSize(of page: PDFPage, area: CGRect?) -> CGSize {
+        visibleArea(of: page, area: area).size
+    }
+
+    private static func draw(_ page: PDFPage, area: CGRect?, in context: CGContext) {
+        let visible = visibleArea(of: page, area: area)
+        context.clip(to: CGRect(origin: .zero, size: visible.size))
+        context.translateBy(x: -visible.minX, y: -visible.minY)
+        page.draw(with: .cropBox, to: context)
+    }
+
+    /// Draws a page, or part of it, from the PDF itself, so text is sharp at
+    /// any zoom level.
+    static func image(of page: PDFPage, area: CGRect?, longSide: CGFloat) -> CGImage? {
+        let size = drawnSize(of: page, area: area)
+        let scale = longSide / max(size.width, size.height)
         guard let context = CGContext(
             data: nil,
-            width: Int((size.width * scale).rounded()),
-            height: Int((size.height * scale).rounded()),
+            width: max(1, Int((size.width * scale).rounded())),
+            height: max(1, Int((size.height * scale).rounded())),
             bitsPerComponent: 8,
             bytesPerRow: 0,
             space: CGColorSpace(name: CGColorSpace.sRGB)!,
             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-        ) else { return false }
+        ) else { return nil }
 
         // PDF pages have no background of their own, so paint white first.
         context.setFillColor(.white)
         context.fill(CGRect(x: 0, y: 0, width: context.width, height: context.height))
         context.interpolationQuality = .high
         context.scaleBy(x: scale, y: scale)
-        page.draw(with: .cropBox, to: context)
+        draw(page, area: area, in: context)
+        return context.makeImage()
+    }
 
-        guard let image = context.makeImage(),
+    private static func writePNG(of page: PDFPage, area: CGRect?, to file: URL) -> Bool {
+        guard let image = image(of: page, area: area, longSide: longSide),
               let destination = CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil)
         else { return false }
         CGImageDestinationAddImage(destination, image, nil)

@@ -55,14 +55,29 @@ struct TrayView: View {
     }
 
     private var footer: some View {
-        HStack {
-            Button("Clear") { tray.clear() }
-            Spacer()
-            Button(tray.justCopied ? "Copied" : "Copy All") { tray.copyAll() }
+        VStack(spacing: 8) {
+            if let hint = tray.hint {
+                Text(hint)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack {
+                Button("Clear") { tray.clear() }
+                Spacer()
+                Menu(tray.justCopied ? "Copied" : "Copy All") {
+                    Button("As Separate Images") { tray.copyAll() }
+                    Button("As One PDF") { tray.copyAll(asPDF: true) }
+                } primaryAction: {
+                    tray.copyAll()
+                }
+                .menuStyle(.button)
                 .buttonStyle(.borderedProminent)
-                .help("Copy all slides as PNG files (⇧⌘C)")
+                .fixedSize()
+                .help("Copy all slides as images (⇧⌘C) or as one PDF (⌥⌘C)")
+            }
+            .disabled(tray.slides.isEmpty)
         }
-        .disabled(tray.slides.isEmpty)
         .padding(12)
         .background(.bar)
     }
@@ -90,7 +105,7 @@ private struct TraySlideView: View {
                         .padding(5)
                         .help("Remove from tray")
                 }
-            Button("Slide \(slide.number)", action: onShow)
+            Button(slide.area == nil ? "Slide \(slide.number)" : "Part of slide \(slide.number)", action: onShow)
                 .buttonStyle(.link)
                 .font(.callout)
                 .help("Show this slide in its lecture")

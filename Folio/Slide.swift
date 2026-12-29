@@ -1,18 +1,23 @@
 import PDFKit
 
-/// One slide in the tray: which PDF, and which page of it. It holds no image,
+/// One slide in the tray, or part of one: which PDF, and which page of it. It holds no image,
 /// so the tray can be saved, and always shows the PDF as it is now.
 nonisolated struct Slide: Identifiable, Codable, Equatable {
     var path: String
     let pageIndex: Int
+    /// The snipped part, measured on the page. Nil for the whole slide.
+    var area: CGRect?
 
     /// The same page of the same file always has the same id, which is how the
     /// tray recognizes duplicates.
-    var id: String { "\(path)#\(pageIndex)" }
+    var id: String { "\(path)#\(pageIndex)" + (area.map { "\($0)" } ?? "") }
 
     var url: URL { URL(filePath: path) }
     var number: Int { pageIndex + 1 }
     var lectureName: String { url.deletingPathExtension().lastPathComponent }
+    /// How prompts ask Claude to name a slide, so that Folio can turn it into a
+    /// link when you paste the answer.
+    var label: String { "\(lectureName), slide \(number)" }
 
     /// The slide numbers in text such as "12-18, 20", in the order written.
     /// Nil if the text makes no sense or names a slide that doesn't exist.

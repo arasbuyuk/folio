@@ -90,6 +90,7 @@ final class ReaderModel {
             return
         }
         saveHighlights()
+        cancelSnip()
         let newFileDate = Highlighter.modificationDate(of: url)
         guard let newDocument = PDFDocument(url: url) else {
             errorMessage = "“\(url.lastPathComponent)” could not be opened as a PDF."
@@ -154,6 +155,30 @@ final class ReaderModel {
     func slide(at index: Int) -> Slide? {
         (document?.documentURL?.path).map { Slide(path: $0, pageIndex: index) }
     }
+
+    // MARK: Snipping
+
+    private weak var snipView: SnipView?
+    private(set) var isSnipping = false
+
+    /// Lets the person drag a box around part of a slide, and passes on that
+    /// part. Calling it again, or pressing Escape, stops.
+    func snip(onFinish: @escaping (Slide) -> Void) {
+        guard document != nil else { return }
+        if isSnipping { return cancelSnip() }
+        isSnipping = true
+        snipView = SnipView(over: pdfView) { [weak self] result in
+            guard let self else { return }
+            isSnipping = false
+            focusPDF()
+            guard let result, let document, result.page.document === document,
+                  var slide = slide(at: document.index(for: result.page)) else { return }
+            slide.area = result.box
+            onFinish(slide)
+        }
+    }
+
+    func cancelSnip() { snipView?.cancel() }
 
     // MARK: Back and forward
 
